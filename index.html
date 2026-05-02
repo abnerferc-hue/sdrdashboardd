@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SDR Inbound Pro — Centro de Controle</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-base: #0d1117;
+    --bg-card: #161b27;
+    --bg-card2: #1c2333;
+    --bg-input: #0d1117;
+    --border: #2a3450;
+    --border-bright: #3d4f6e;
+    --accent-blue: #3b82f6;
+    --accent-cyan: #06b6d4;
+    --accent-emerald: #10b981;
+    --accent-rose: #f43f5e;
+    --accent-amber: #f59e0b;
+    --accent-violet: #8b5cf6;
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Poppins', sans-serif;
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-size: 13px;
+    min-height: 100vh;
+  }
+  .mono { font-family: 'Space Mono', monospace; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg-base); }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 4px; }
+
+  /* NAV */
+  nav {
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+    padding: 0 24px;
+    height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .nav-logo { font-family: 'Space Mono', monospace; font-size: 14px; color: var(--accent-cyan); letter-spacing: 1px; }
+  .nav-tabs { display: flex; gap: 4px; }
+  .nav-tab {
+    padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: all .2s; color: var(--text-secondary);
+    border: none; background: transparent;
+  }
+  .nav-tab:hover { background: var(--bg-card2); color: var(--text-primary); }
+  .nav-tab.active { background: var(--accent-blue); color: #fff; }
+  .nav-right { display: flex; align-items: center; gap: 10px; }
+  .notif-badge {
+    background: var(--accent-rose); color: #fff;
+    font-size: 10px; font-weight: 700; border-radius: 999px;
+    padding: 1px 6px; min-width: 18px; text-align: center;
+  }
+
+  /* LAYOUT */
+  .page { display: none; padding: 24px; max-width: 1600px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border-bright), transparent);
+  }
+  .card-title {
+    font-size: 11px; font-weight: 600; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--text-muted); margin-bottom: 12px;
+  }
+  .metric-value { font-family: 'Space Mono', monospace; font-size: 28px; font-weight: 700; line-height: 1; }
+  .metric-label { font-size: 11px; color: var(--text-secondary); margin-top: 4px; }
+  .metric-delta { font-size: 11px; font-weight: 600; margin-top: 6px; }
+  .delta-up { color: var(--accent-emerald); }
+  .delta-down { color: var(--accent-rose); }
+
+  /* BADGE */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  }
+  .badge-blue { background: rgba(59,130,246,.15); color: var(--accent-blue); }
+  .badge-cyan { background: rgba(6,182,212,.15); color: var(--accent-cyan); }
+  .badge-emerald { background: rgba(16,185,129,.15); color: var(--accent-emerald); }
+  .badge-rose { background: rgba(244,63,94,.15); color: var(--accent-rose); }
+  .badge-amber { background: rgba(245,158,11,.15); color: var(--accent-amber); }
+  .badge-violet { background: rgba(139,92,246,.15); color: var(--accent-violet); }
+  .badge-gray { background: rgba(100,116,139,.15); color: var(--text-secondary); }
+  .badge-teal { background: rgba(20,184,166,.15); color: #14b8a6; }
+  .badge-indigo { background: rgba(99,102,241,.15); color: #6366f1; }
+
+  /* INPUTS */
+  input, select, textarea {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-family: 'Poppins', sans-serif;
+    outline: none;
+    transition: border-color .2s;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent-blue); }
+  select option { background: var(--bg-card2); }
+  label { font-size: 11px; color: var(--text-secondary); font-weight: 500; margin-bottom: 4px; display: block; }
+  .form-grid { display: grid; gap: 14px; }
+  .fg-2 { grid-template-columns: 1fr 1fr; }
+  .fg-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .fg-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    cursor: pointer; border: none; transition: all .2s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent-blue); color: #fff; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-success { background: var(--accent-emerald); color: #fff; }
+  .btn-success:hover { background: #059669; }
+  .btn-danger { background: var(--accent-rose); color: #fff; }
+  .btn-danger:hover { background: #e11d48; }
+  .btn-ghost { background: var(--bg-card2); color: var(--text-secondary); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text-primary); border-color: var(--border-bright); }
+  .btn-amber { background: var(--accent-amber); color: #000; }
+  .btn-amber:hover { background: #d97706; }
+  .btn-sm { padding: 5px 10px; font-size: 11px; }
+
+  /* TABLE */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    text-align: left; padding: 10px 12px;
+    color: var(--text-muted); font-size: 10px; font-weight: 600;
+    letter-spacing: .08em; text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid rgba(42,52,80,.5); transition: background .15s; }
+  tbody tr:hover { background: rgba(255,255,255,.025); }
+  tbody td { padding: 10px 12px; vertical-align: middle; }
+  .cb { width: 14px; height: 14px; accent-color: var(--accent-blue); cursor: pointer; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.75);
+    z-index: 200; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    max-width: 560px; width: 90%;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 20px; }
+
+  /* NOTIF PANEL */
+  .notif-panel {
+    position: fixed; top: 64px; right: 16px; width: 320px;
+    background: var(--bg-card2); border: 1px solid var(--border);
+    border-radius: 12px; z-index: 150; padding: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6);
+  }
+  .notif-item {
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 12px; display: flex; gap: 8px; align-items: flex-start;
+  }
+  .notif-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-amber); flex-shrink: 0; margin-top: 3px; }
+
+  /* FUNNEL */
+  .funnel-bar {
+    height: 36px; border-radius: 6px; display: flex;
+    align-items: center; padding: 0 14px;
+    font-size: 12px; font-weight: 600;
+    transition: width .6s ease;
+  }
+
+  /* INSIGHT CARD */
+  .insight-card {
+    border-left: 3px solid var(--accent-cyan);
+    background: rgba(6,182,212,.06);
+    padding: 12px 16px; border-radius: 0 8px 8px 0;
+    font-size: 12px; line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+  }
+  .insight-card strong { color: var(--text-primary); }
+
+  /* CADENCIA */
+  .cad-btn {
+    padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600;
+    cursor: pointer; border: 1px solid var(--border); background: var(--bg-input);
+    color: var(--text-secondary); transition: all .2s;
+  }
+  .cad-btn.selected { border-color: var(--accent-blue); background: rgba(59,130,246,.15); color: var(--accent-blue); }
+
+  /* PROGRESS RING */
+  .ring { transform: rotate(-90deg); }
+  .ring-track { fill: none; stroke: var(--border); }
+  .ring-fill { fill: none; stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+
+  /* ANIMATIONS */
+  @keyframes fadeIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: none; } }
+  .fade-in { animation: fadeIn .3s ease forwards; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+  .pulse { animation: pulse 2s infinite; }
+
+  /* TOOLTIP */
+  [data-tip] { position: relative; cursor: help; }
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute; bottom: 110%; left: 50%; transform: translateX(-50%);
+    background: #1e293b; border: 1px solid var(--border); color: var(--text-primary);
+    font-size: 11px; padding: 5px 8px; border-radius: 6px; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99;
+  }
+  [data-tip]:hover::after { opacity: 1; }
+
+  /* MULTI-SELECT DROPDOWN */
+  .ms-wrap { position: relative; }
+  .ms-display {
+    background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; font-size: 12px;
+    color: var(--text-primary); cursor: pointer; min-height: 36px;
+    display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+  }
+  .ms-display:focus-within { border-color: var(--accent-blue); }
+  .ms-dropdown {
+    position: absolute; top: 100%; left: 0; right: 0;
+    background: var(--bg-card2); border: 1px solid var(--border);
+    border-radius: 8px; z-index: 50; margin-top: 4px;
+    max-height: 200px; overflow-y: auto; display: none;
+  }
+  .ms-dropdown.open { display: block; }
+  .ms-option {
+    padding: 8px 12px; font-size: 12px; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: background .15s;
+  }
+  .ms-option:hover { background: var(--bg-card); }
+  .ms-option.sel { color: var(--accent-blue); }
+  .ms-tag {
+    background: rgba(59,130,246,.2); color: var(--accent-blue);
+    border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 600;
+  }
+
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-title { font-size: 14px; font-weight: 700; }
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+  .text-xs { font-size: 11px; }
+  .text-sm { font-size: 12px; }
+  .gap-grid { display: grid; gap: 16px; }
+  .cols-4 { grid-template-columns: repeat(4,1fr); }
+  .cols-3 { grid-template-columns: repeat(3,1fr); }
+  .cols-2 { grid-template-columns: repeat(2,1fr); }
+  .cols-12 { grid-template-columns: 1fr 2fr; }
+  .cols-21 { grid-template-columns: 2fr 1fr; }
+
+  @media(max-width:1200px){ .cols-4{grid-template-columns:repeat(2,1fr);} }
+  @media(max-width:900px){ .cols-3,.cols-2,.cols-12,.cols-21{grid-template-columns:1fr;} .fg-4,.fg-3,.fg-2{grid-template-columns:1fr;} }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 12px; }
+  .empty-state svg { margin: 0 auto 12px; opacity: .3; }
+  .chart-wrap { position: relative; height: 220px; }
+  .tag-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--bg-card2); border: 1px solid var(--border);
+    border-radius: 999px; padding: 3px 10px; font-size: 11px; color: var(--text-secondary);
+  }
+  .return-date-row { background: rgba(245,158,11,.06); border: 1px solid rgba(245,158,11,.2); border-radius: 8px; padding: 8px 12px; margin-top: 6px; display:none; }
+</style>
+</head>
+<body>
+
+<!-- NOTIFICATION PANEL -->
+<div id="notifPanel" class="notif-panel" style="display:none;width:360px;">
+  <div style="margin-bottom:12px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <span style="font-size:13px;font-weight:700;">🔔 Lembretes</span>
+      <button class="btn btn-sm btn-ghost" onclick="toggleNotifPanel()">✕</button>
+    </div>
+    <div style="display:flex;gap:4px;background:var(--bg-base);border-radius:8px;padding:3px;">
+      <button id="notif-tab-active" class="btn btn-sm" style="flex:1;font-size:10px;background:var(--accent-blue);color:#fff;" onclick="switchNotifTab('active')">Pendentes</button>
+      <button id="notif-tab-history" class="btn btn-sm btn-ghost" style="flex:1;font-size:10px;" onclick="switchNotifTab('history')">Histórico</button>
+    </div>
+  </div>
+  <div id="notif-view-active">
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <button class="btn btn-sm btn-ghost" style="flex:1;font-size:10px;" onclick="markAllNotifRead()">✅ Marcar como lido</button>
+      <button class="btn btn-sm btn-ghost" style="flex:1;font-size:10px;" onclick="clearAllNotifs()">🗑 Limpar tudo</button>
+    </div>
+    <div id="notifList"></div>
+  </div>
+  <div id="notif-view-history" style="display:none;">
+    <div id="notifHistoryList"></div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">◈ SDR INBOUND PRO</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchPage('dashboard')">Dashboard</button>
+    <button class="nav-tab" onclick="switchPage('leads')">Leads</button>
+    <button class="nav-tab" onclick="switchPage('cadencia')">Cadência</button>
+    <button class="nav-tab" onclick="switchPage('ab')">A/B Scripts</button>
+    <button class="nav-tab" onclick="switchPage('insights')">Insights IA</button>
+    <button class="nav-tab" onclick="switchPage('melhorias')">Melhorias SDR</button>
+    <button class="nav-tab" onclick="switchPage('tarefas')">Tarefas</button>
+  </div>
+  <div class="nav-right">
+    <button class="btn btn-sm btn-primary" onclick="openModal('addLead')">+ Novo Lead</button>
+    <div style="position:relative;cursor:pointer;" onclick="toggleNotifPanel()">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style="color:var(--text-secondary)"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+      <span class="notif-badge pulse" id="notifCount" style="position:absolute;top:-6px;right:-6px;display:none;">0</span>
+    </div>
+  </div>
+</nav>
+
+<!-- ===================== DASHBOARD ===================== -->
+<div class="page active" id="page-dashboard">
+  <!-- KPI Row 1 -->
+  <div class="gap-grid cols-4" style="margin-bottom:16px;">
+    <div class="card fade-in">
+      <div class="card-title">📥 Leads Recebidos</div>
+      <div class="metric-value" id="kpi-total" style="color:var(--accent-cyan);">0</div>
+      <div class="metric-label">total na base</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">📅 Agendados (SLA)</div>
+      <div class="metric-value" id="kpi-sal" style="color:var(--accent-emerald);">0</div>
+      <div class="metric-label">reuniões marcadas</div>
+      <div class="metric-delta delta-up" id="kpi-sal-rate">— %</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">🎯 Qualificados</div>
+      <div class="metric-value" id="kpi-qualified" style="color:#14b8a6;">0</div>
+      <div class="metric-label">leads qualificados</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">📝 Geraram Contrato</div>
+      <div class="metric-value" id="kpi-contract" style="color:#6366f1;">0</div>
+      <div class="metric-label">contratos gerados</div>
+    </div>
+  </div>
+  <!-- KPI Row 2 -->
+  <div class="gap-grid cols-4" style="margin-bottom:16px;">
+    <div class="card fade-in">
+      <div class="card-title">⚡ Tx. de Conversão</div>
+      <div class="metric-value" id="kpi-conv" style="color:var(--accent-blue);">0%</div>
+      <div class="metric-label">leads → agendamento</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">🕐 Vel. de Resposta</div>
+      <div class="metric-value" id="kpi-speed" style="color:var(--accent-violet); font-size:22px;">—</div>
+      <div class="metric-label">tempo médio de contato</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">❌ Perdidos</div>
+      <div class="metric-value" id="kpi-lost" style="color:var(--accent-rose);">0</div>
+      <div class="metric-label">leads sem conversão</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">🔁 A Retornar</div>
+      <div class="metric-value" id="kpi-return" style="color:var(--accent-amber);">0</div>
+      <div class="metric-label">aguardando follow-up</div>
+    </div>
+  </div>
+  <!-- KPI Row 3 -->
+  <div class="gap-grid cols-4" style="margin-bottom:16px;">
+    <div class="card fade-in">
+      <div class="card-title">👻 No Show</div>
+      <div class="metric-value" id="kpi-noshow" style="color:var(--text-muted);">0</div>
+      <div class="metric-label">não compareceram</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">🔗 Tx. Qualificação</div>
+      <div class="metric-value" id="kpi-qual-rate" style="color:#14b8a6;">0%</div>
+      <div class="metric-label">leads → qualificados</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">📋 Tx. Contrato</div>
+      <div class="metric-value" id="kpi-contract-rate" style="color:#6366f1;">0%</div>
+      <div class="metric-label">agendados → contratos</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">⚠️ Follow-ups Pend.</div>
+      <div class="metric-value" id="kpi-follow" style="color:var(--accent-amber);">0</div>
+      <div class="metric-label">marcados para contato</div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="gap-grid cols-3" style="margin-bottom:16px;">
+    <div class="card fade-in" style="grid-column:span 2;">
+      <div class="card-title">📊 Conversão por Canal</div>
+      <div class="chart-wrap"><canvas id="chartCanal"></canvas></div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">🥧 Distribuição de Status</div>
+      <div class="chart-wrap"><canvas id="chartStatus"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Funnel + Loss -->
+  <div class="gap-grid cols-2" style="margin-bottom:16px;">
+    <div class="card fade-in">
+      <div class="card-title">🔽 Funil Inbound</div>
+      <div id="funnelViz" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">📉 Motivos de Perda</div>
+      <div class="chart-wrap"><canvas id="chartLoss"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Top Channel Table -->
+  <div class="card fade-in">
+    <div class="card-title">🏆 Ranking de Canais por Performance</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Canal</th><th>Leads</th><th>Conectados</th><th>Agendados</th><th>Tx. Agend.</th><th>Perdidos</th>
+        </tr></thead>
+        <tbody id="channelTable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== LEADS ===================== -->
+<div class="page" id="page-leads">
+  <div class="section-header" style="flex-wrap:wrap;gap:10px;">
+    <div class="section-title">📋 Base de Leads</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <input type="text" id="searchLead" placeholder="🔍  Buscar lead..." style="width:180px;" oninput="renderLeadsTable()" />
+      <select id="filterCanal" style="width:140px;" onchange="renderLeadsTable()">
+        <option value="">Todos Canais</option>
+        <option>Site</option><option>Instagram</option><option>Google Ads</option>
+        <option>Indicação</option><option>Evento</option><option>Hubspot</option>
+      </select>
+      <select id="filterStatus" style="width:160px;" onchange="renderLeadsTable()">
+        <option value="">Todos Status</option>
+        <option>Tentativa</option><option>Conectado</option><option>Agendado - SLA</option>
+        <option>Qualificado</option><option>Gerou Contrato</option>
+        <option>Perdido</option><option>No Show</option><option>Retornar Contato</option>
+      </select>
+      <button class="btn btn-ghost btn-sm" onclick="exportCSV()">↓ CSV</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteSelected()">Excluir Sel.</button>
+      <button class="btn btn-ghost btn-sm" onclick="confirmClearAll()">🗑 Limpar Tudo</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th><input type="checkbox" class="cb" id="cbAll" onchange="toggleAll(this)" /></th>
+          <th>Nome</th><th>Canal</th><th>Status</th><th>Script</th>
+          <th>Cadência</th><th>WhatsApp / Ligação</th><th>Follow</th>
+          <th>Chegada</th><th>Perda</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="leadsTableBody"></tbody>
+      </table>
+      <div id="leadsEmpty" class="empty-state" style="display:none;">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <p>Nenhum lead encontrado</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== CADÊNCIA ===================== -->
+<div class="page" id="page-cadencia">
+  <div class="section-header"><div class="section-title">⚡ Cadência de Contato</div></div>
+  <div class="gap-grid cols-3" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">📱 WhatsApp por Conta</div>
+      <div id="cadWaStats"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📞 Ligações por Canal</div>
+      <div id="cadCallStats"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📧 Mix de Contato</div>
+      <div class="chart-wrap" style="height:180px;"><canvas id="chartCad"></canvas></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📋 Timeline de Cadência por Lead</div>
+    <div id="cadTimeline"></div>
+  </div>
+</div>
+
+<!-- ===================== A/B SCRIPTS ===================== -->
+<div class="page" id="page-ab">
+  <div class="section-header">
+    <div class="section-title">🧪 Teste A/B de Scripts</div>
+    <button class="btn btn-primary btn-sm" onclick="openModal('addScript')">+ Novo Script</button>
+  </div>
+  <div class="gap-grid cols-3" style="margin-bottom:16px;">
+    <div class="card" style="grid-column:span 2;">
+      <div class="card-title">📊 Performance por Script</div>
+      <div class="chart-wrap"><canvas id="chartAB"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🏅 Ranking</div>
+      <div id="abRanking"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-header" style="margin-bottom:12px;">
+      <div class="card-title" style="margin-bottom:0;">📋 Scripts Cadastrados</div>
+      <span style="font-size:11px;color:var(--text-muted);" id="scriptsCount">0 scripts</span>
+    </div>
+    <div id="scriptsList"></div>
+  </div>
+</div>
+
+<!-- ===================== INSIGHTS IA ===================== -->
+<div class="page" id="page-insights">
+  <div class="section-header">
+    <div class="section-title">🤖 Insights & Inteligência SDR</div>
+    <button class="btn btn-primary btn-sm" onclick="generateInsights()">⟳ Atualizar Análise</button>
+  </div>
+  <div class="gap-grid cols-2" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">💡 Diagnóstico de Performance</div>
+      <div id="insightDiag"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🎯 Sugestões de Script</div>
+      <div id="insightScript"></div>
+    </div>
+  </div>
+  <div class="gap-grid cols-2" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">📈 Métricas de Progresso SDR</div>
+      <div id="insightProgress"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">⚠️ Alertas & Ações Urgentes</div>
+      <div id="insightAlerts"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🔬 Análise de SLA e Fit</div>
+    <div id="insightSLA"></div>
+  </div>
+</div>
+
+<!-- ===================== MELHORIAS SDR ===================== -->
+<div class="page" id="page-melhorias">
+  <div class="section-header">
+    <div class="section-title">📈 Melhorias como SDR</div>
+    <button class="btn btn-primary btn-sm" onclick="renderMelhorias()">⟳ Atualizar Análise</button>
+  </div>
+  <!-- Score geral -->
+  <div class="gap-grid cols-4" style="margin-bottom:16px;">
+    <div class="card fade-in" style="text-align:center;">
+      <div class="card-title">🏆 Score SDR Geral</div>
+      <div class="metric-value mono" id="sdr-score" style="color:var(--accent-cyan);font-size:36px;">—</div>
+      <div class="metric-label" id="sdr-level">Calculando...</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">🎯 Eficácia de Abordagem</div>
+      <div class="metric-value" id="melhoria-script-rate" style="color:var(--accent-violet);">—</div>
+      <div class="metric-label">melhor script vs pior</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">📞 Cadência Média</div>
+      <div class="metric-value" id="melhoria-cad" style="color:var(--accent-blue);">—</div>
+      <div class="metric-label">canais por lead</div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">🔄 Taxa de Recuperação</div>
+      <div class="metric-value" id="melhoria-recovery" style="color:var(--accent-amber);">—</div>
+      <div class="metric-label">no-shows reagendados</div>
+    </div>
+  </div>
+  <div class="gap-grid cols-2" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">🗣 Análise dos Seus Scripts</div>
+      <div id="melhoria-scripts-analise"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📚 Dicas para Progredir como SDR</div>
+      <div id="melhoria-dicas"></div>
+    </div>
+  </div>
+  <div class="gap-grid cols-2" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">🚀 Sugestões para Aumentar Indicadores</div>
+      <div id="melhoria-sugestoes"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">⚠️ Pontos de Atenção Críticos</div>
+      <div id="melhoria-atencao"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🗺 Plano de Desenvolvimento SDR — Próximos 30 dias</div>
+    <div id="melhoria-plano"></div>
+  </div>
+</div>
+
+<!-- ===================== TAREFAS ===================== -->
+<div class="page" id="page-tarefas">
+  <div class="section-header">
+    <div class="section-title">✅ Tarefas</div>
+    <div style="display:flex;gap:8px;">
+      <select id="filterTarefaPrioridade" style="width:140px;" onchange="renderTarefas()">
+        <option value="">Todas Prioridades</option>
+        <option value="Alta">🔴 Alta</option>
+        <option value="Média">🟡 Média</option>
+        <option value="Baixa">🟢 Baixa</option>
+      </select>
+      <select id="filterTarefaStatus" style="width:140px;" onchange="renderTarefas()">
+        <option value="">Todos Status</option>
+        <option value="Pendente">Pendente</option>
+        <option value="Em Andamento">Em Andamento</option>
+        <option value="Concluída">Concluída</option>
+      </select>
+      <button class="btn btn-primary btn-sm" onclick="openModal('addTarefa')">+ Nova Tarefa</button>
+    </div>
+  </div>
+  <!-- KPI row -->
+  <div class="gap-grid cols-4" style="margin-bottom:16px;">
+    <div class="card"><div class="card-title">📋 Total</div><div class="metric-value mono" id="tk-total" style="color:var(--accent-cyan);">0</div></div>
+    <div class="card"><div class="card-title">⏳ Pendentes</div><div class="metric-value mono" id="tk-pendente" style="color:var(--accent-amber);">0</div></div>
+    <div class="card"><div class="card-title">🔄 Em Andamento</div><div class="metric-value mono" id="tk-andamento" style="color:var(--accent-blue);">0</div></div>
+    <div class="card"><div class="card-title">✅ Concluídas</div><div class="metric-value mono" id="tk-concluida" style="color:var(--accent-emerald);">0</div></div>
+  </div>
+  <!-- Urgent tasks -->
+  <div id="tarefas-urgentes" style="margin-bottom:16px;"></div>
+  <!-- Task grid -->
+  <div id="tarefasGrid"></div>
+</div>
+
+<!-- ADD LEAD MODAL -->
+<div class="modal-overlay" id="modal-addLead" style="display:none;" onclick="closeModalOutside(event,'addLead')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-title">📥 Novo Lead Inbound</div>
+    <div class="form-grid fg-2">
+      <div>
+        <label>Nome / Empresa *</label>
+        <input type="text" id="f-nome" placeholder="Ex: João Silva - Tech Corp" />
+      </div>
+      <div>
+        <label>Canal de Origem *</label>
+        <select id="f-canal">
+          <option value="">Selecionar...</option>
+          <option>Site</option><option>Instagram</option><option>Google Ads</option>
+          <option>Indicação</option><option>Evento</option><option>Hubspot</option>
+        </select>
+      </div>
+      <div>
+        <label>Data/Hora de Chegada</label>
+        <input type="datetime-local" id="f-chegada" />
+      </div>
+      <div>
+        <label>Status</label>
+        <select id="f-status" onchange="handleStatusChange()">
+          <option>Tentativa</option><option>Conectado</option>
+          <option>Agendado - SLA</option><option>Qualificado</option>
+          <option>Gerou Contrato</option><option>Perdido</option>
+          <option>No Show</option><option>Retornar Contato</option>
+        </select>
+      </div>
+      <div id="f-retorno-wrap" style="grid-column:span 2; display:none; background:rgba(245,158,11,.06); border:1px solid rgba(245,158,11,.25); border-radius:10px; padding:14px 16px;">
+        <div style="font-size:12px;font-weight:700;color:var(--accent-amber);margin-bottom:12px;">🔁 Configurar Retorno de Contato</div>
+        <div class="form-grid fg-2" style="gap:12px;">
+          <div>
+            <label>📅 Data e Hora do Retorno *</label>
+            <input type="datetime-local" id="f-retorno" />
+          </div>
+          <div>
+            <label>📲 Canal para Retornar *</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-retorno-canal-btns">
+              <button type="button" class="cad-btn" data-val="Ligação" onclick="this.classList.toggle('selected')">📞 Ligação</button>
+              <button type="button" class="cad-btn" data-val="WhatsApp" onclick="this.classList.toggle('selected')">💬 WhatsApp</button>
+              <button type="button" class="cad-btn" data-val="Email" onclick="this.classList.toggle('selected')">📧 Email</button>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--accent-amber);margin-top:10px;display:flex;align-items:center;gap:6px;">
+          <span>🔔</span><span>Você receberá um lembrete quando chegar a data e hora selecionada</span>
+        </div>
+      </div>
+      <div id="f-noshow-wrap" style="grid-column:span 2; display:none; background:rgba(100,116,139,.08); border:1px solid rgba(100,116,139,.3); border-radius:10px; padding:14px 16px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:12px;">👻 Tentativa de Reagendamento</div>
+        <div class="form-grid fg-2" style="gap:12px;">
+          <div>
+            <label>📅 Data e Hora para Reagendar</label>
+            <input type="datetime-local" id="f-noshow-date" />
+          </div>
+          <div>
+            <label>📲 Canal para Reagendar</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-noshow-canal-btns">
+              <button type="button" class="cad-btn" data-val="Ligação" onclick="toggleNoshowCanal(this,'f')">📞 Ligação</button>
+              <button type="button" class="cad-btn" data-val="WhatsApp" onclick="toggleNoshowCanal(this,'f')">💬 WhatsApp</button>
+              <button type="button" class="cad-btn" data-val="Email" onclick="toggleNoshowCanal(this,'f')">📧 Email</button>
+            </div>
+          </div>
+        </div>
+        <div id="f-noshow-ligacao-wrap" style="display:none;margin-top:10px;">
+          <label>☁️ Canal de Ligação</label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-noshow-ligacao-btns">
+            <button type="button" class="cad-btn" data-val="Zenvia" onclick="this.classList.toggle('selected')">☁️ Zenvia</button>
+            <button type="button" class="cad-btn" data-val="Hubspot" onclick="this.classList.toggle('selected')">🟠 Hubspot</button>
+            <button type="button" class="cad-btn" data-val="WhatsApp Ligação" onclick="this.classList.toggle('selected')">💬 WhatsApp Lig.</button>
+          </div>
+        </div>
+        <div id="f-noshow-wa-wrap" style="display:none;margin-top:10px;">
+          <label>📱 Conta WhatsApp</label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-noshow-wa-btns">
+            <button type="button" class="cad-btn" data-val="Abner Pessoal" onclick="this.classList.toggle('selected')">📱 Abner Pessoal</button>
+            <button type="button" class="cad-btn" data-val="Abner Business iPhone 15" onclick="this.classList.toggle('selected')">📱 Business iPhone 15</button>
+            <button type="button" class="cad-btn" data-val="Abner Business iPhone 12" onclick="this.classList.toggle('selected')">📱 Business iPhone 12</button>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:10px;">🔔 Um lembrete será gerado para a tentativa de reagendamento</div>
+      </div>
+      <div id="f-perda-wrap" style="grid-column:span 2; display:none;">
+        <label>Motivo da Perda</label>
+        <select id="f-perda">
+          <option value="">Selecionar motivo...</option>
+          <option>Sem Orçamento</option><option>Sem Fit</option>
+          <option>Sem Resposta</option><option>Já fechou com concorrente</option>
+          <option>Fora de SLA - Quantidade de Clientes</option>
+          <option>Fora de SLA - Não é contabilidade</option>
+          <option>Fora de SLA - Não usa sistema</option>
+        </select>
+      </div>
+      <div style="grid-column:span 2;">
+        <label>Script / Abordagem Utilizado</label>
+        <select id="f-script-select" style="margin-bottom:8px;" onchange="onScriptSelectChange()">
+          <option value="">— Selecionar script cadastrado —</option>
+        </select>
+        <textarea id="f-script" rows="3" placeholder="Ou descreva livremente o script/abordagem utilizado..."></textarea>
+      </div>
+
+      <!-- Cadência -->
+      <div style="grid-column:span 2;">
+        <label>Cadência de Contato (multi-select)</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-cad-btns">
+          <button type="button" class="cad-btn" data-val="Ligação" onclick="toggleCad(this)">📞 Ligação</button>
+          <button type="button" class="cad-btn" data-val="WhatsApp" onclick="toggleCad(this)">💬 WhatsApp</button>
+          <button type="button" class="cad-btn" data-val="Email" onclick="toggleCad(this)">📧 Email</button>
+          <button type="button" class="cad-btn" data-val="LinkedIn" onclick="toggleCad(this)">🔗 LinkedIn</button>
+        </div>
+      </div>
+
+      <!-- WhatsApp account -->
+      <div style="grid-column:span 2;" id="f-wa-wrap" style="display:none;">
+        <label>WhatsApp Utilizado (multi-select)</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-wa-btns">
+          <button type="button" class="cad-btn" data-val="Abner Pessoal" onclick="toggleWA(this)">📱 Abner Pessoal</button>
+          <button type="button" class="cad-btn" data-val="Abner Business iPhone 15" onclick="toggleWA(this)">📱 Business iPhone 15</button>
+          <button type="button" class="cad-btn" data-val="Abner Business iPhone 12" onclick="toggleWA(this)">📱 Business iPhone 12</button>
+        </div>
+      </div>
+
+      <!-- Ligação account -->
+      <div style="grid-column:span 2;" id="f-call-wrap" style="display:none;">
+        <label>Canal de Ligação (multi-select)</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-call-btns">
+          <button type="button" class="cad-btn" data-val="Zenvia" onclick="toggleCall(this)">☁️ Zenvia</button>
+          <button type="button" class="cad-btn" data-val="Hubspot" onclick="toggleCall(this)">🟠 Hubspot</button>
+          <button type="button" class="cad-btn" data-val="WhatsApp Ligação" onclick="toggleCall(this)">💬 WhatsApp Ligação</button>
+        </div>
+      </div>
+
+      <div style="grid-column:span 2;">
+        <label>Follow-up Agendado?</label>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:4px;">
+          <input type="checkbox" id="f-follow" style="width:auto;" onchange="handleFollowChange()" />
+          <span style="font-size:12px;color:var(--text-secondary);">Marcar para follow-up</span>
+        </div>
+        <div id="f-follow-wrap" style="display:none;margin-top:12px;background:rgba(139,92,246,.06);border:1px solid rgba(139,92,246,.25);border-radius:10px;padding:14px 16px;">
+          <div style="font-size:12px;font-weight:700;color:var(--accent-violet);margin-bottom:12px;">⭐ Configurar Follow-up</div>
+          <div class="form-grid fg-2" style="gap:12px;">
+            <div>
+              <label>📅 Data e Hora do Follow-up *</label>
+              <input type="datetime-local" id="f-follow-date" />
+            </div>
+            <div>
+              <label>📲 Modo de Contato *</label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-follow-canal-btns">
+                <button type="button" class="cad-btn" data-val="Ligação" onclick="toggleFollowCanal(this,'f')">📞 Ligação</button>
+                <button type="button" class="cad-btn" data-val="WhatsApp" onclick="toggleFollowCanal(this,'f')">💬 WhatsApp</button>
+                <button type="button" class="cad-btn" data-val="Email" onclick="toggleFollowCanal(this,'f')">📧 Email</button>
+              </div>
+            </div>
+          </div>
+          <div id="f-follow-ligacao-wrap" style="display:none;margin-top:10px;">
+            <label>☁️ Canal de Ligação</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-follow-ligacao-btns">
+              <button type="button" class="cad-btn" data-val="Zenvia" onclick="this.classList.toggle('selected')">☁️ Zenvia</button>
+              <button type="button" class="cad-btn" data-val="Hubspot" onclick="this.classList.toggle('selected')">🟠 Hubspot</button>
+              <button type="button" class="cad-btn" data-val="WhatsApp Ligação" onclick="this.classList.toggle('selected')">💬 WhatsApp Lig.</button>
+            </div>
+          </div>
+          <div id="f-follow-wa-wrap" style="display:none;margin-top:10px;">
+            <label>📱 Conta WhatsApp</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="f-follow-wa-btns">
+              <button type="button" class="cad-btn" data-val="Abner Pessoal" onclick="this.classList.toggle('selected')">📱 Abner Pessoal</button>
+              <button type="button" class="cad-btn" data-val="Abner Business iPhone 15" onclick="this.classList.toggle('selected')">📱 Business iPhone 15</button>
+              <button type="button" class="cad-btn" data-val="Abner Business iPhone 12" onclick="this.classList.toggle('selected')">📱 Business iPhone 12</button>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--accent-violet);margin-top:10px;display:flex;align-items:center;gap:6px;">
+            <span>🔔</span><span>Um lembrete aparecerá no sino quando chegar a hora do follow-up</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="grid-column:span 2;">
+        <label>Observações</label>
+        <textarea id="f-obs" rows="2" placeholder="Contexto da conversa, próximos passos..."></textarea>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:20px;">
+      <button class="btn btn-ghost" onclick="closeModal('addLead')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveLead()">💾 Salvar Lead</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT LEAD MODAL -->
+<div class="modal-overlay" id="modal-editLead" style="display:none;" onclick="closeModalOutside(event,'editLead')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-title">✏️ Editar Lead</div>
+    <div class="form-grid fg-2">
+      <div><label>Nome / Empresa</label><input type="text" id="ef-nome" /></div>
+      <div><label>Canal de Origem</label>
+        <select id="ef-canal">
+          <option>Site</option><option>Instagram</option><option>Google Ads</option>
+          <option>Indicação</option><option>Evento</option><option>Hubspot</option>
+        </select>
+      </div>
+      <div><label>Data/Hora de Chegada</label><input type="datetime-local" id="ef-chegada" /></div>
+      <div><label>Status</label>
+        <select id="ef-status" onchange="handleEditStatusChange()">
+          <option>Tentativa</option><option>Conectado</option>
+          <option>Agendado - SLA</option><option>Qualificado</option>
+          <option>Gerou Contrato</option><option>Perdido</option>
+          <option>No Show</option><option>Retornar Contato</option>
+        </select>
+      </div>
+      <div id="ef-retorno-wrap" style="grid-column:span 2; display:none; background:rgba(245,158,11,.06); border:1px solid rgba(245,158,11,.25); border-radius:10px; padding:14px 16px;">
+        <div style="font-size:12px;font-weight:700;color:var(--accent-amber);margin-bottom:12px;">🔁 Configurar Retorno de Contato</div>
+        <div class="form-grid fg-2" style="gap:12px;">
+          <div>
+            <label>📅 Data e Hora do Retorno *</label>
+            <input type="datetime-local" id="ef-retorno" />
+          </div>
+          <div>
+            <label>📲 Canal para Retornar *</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="ef-retorno-canal-btns">
+              <button type="button" class="cad-btn" data-val="Ligação" onclick="this.classList.toggle('selected')">📞 Ligação</button>
+              <button type="button" class="cad-btn" data-val="WhatsApp" onclick="this.classList.toggle('selected')">💬 WhatsApp</button>
+              <button type="button" class="cad-btn" data-val="Email" onclick="this.classList.toggle('selected')">📧 Email</button>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--accent-amber);margin-top:10px;display:flex;align-items:center;gap:6px;">
+          <span>🔔</span><span>Você receberá um lembrete quando chegar a data e hora selecionada</span>
+        </div>
+      </div>
+      <div id="ef-noshow-wrap" style="grid-column:span 2; display:none; background:rgba(100,116,139,.08); border:1px solid rgba(100,116,139,.3); border-radius:10px; padding:14px 16px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:12px;">👻 Tentativa de Reagendamento</div>
+        <div class="form-grid fg-2" style="gap:12px;">
+          <div>
+            <label>📅 Data e Hora para Reagendar</label>
+            <input type="datetime-local" id="ef-noshow-date" />
+          </div>
+          <div>
+            <label>📲 Canal para Reagendar</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="ef-noshow-canal-btns">
+              <button type="button" class="cad-btn" data-val="Ligação" onclick="toggleNoshowCanal(this,'ef')">📞 Ligação</button>
+              <button type="button" class="cad-btn" data-val="WhatsApp" onclick="toggleNoshowCanal(this,'ef')">💬 WhatsApp</button>
+              <button type="button" class="cad-btn" data-val="Email" onclick="toggleNoshowCanal(this,'ef')">📧 Email</button>
+            </div>
+          </div>
+        </div>
+        <div id="ef-noshow-ligacao-wrap" style="display:none;margin-top:10px;">
+          <label>☁️ Canal de Ligação</label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="ef-noshow-ligacao-btns">
+            <button type="button" class="cad-btn" data-val="Zenvia" onclick="this.classList.toggle('selected')">☁️ Zenvia</button>
+            <button type="button" class="cad-btn" data-val="Hubspot" onclick="this.classList.toggle('selected')">🟠 Hubspot</button>
+            <button type="button" class="cad-btn" data-val="WhatsApp Ligação" onclick="this.classList.toggle('selected')">💬 WhatsApp Lig.</button>
+          </div>
+        </div>
+        <div id="ef-noshow-wa-wrap" style="display:none;margin-top:10px;">
+          <label>📱 Conta WhatsApp</label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="ef-noshow-wa-btns">
+            <button type="button" class="cad-btn" data-val="Abner Pessoal" onclick="this.classList.toggle('selected')">📱 Abner Pessoal</button>
+            <button type="button" class="cad-btn" data-val="Abner Business iPhone 15" onclick="this.classList.toggle('selected')">📱 Business iPhone 15</button>
+            <button type="button" class="cad-btn" data-val="Abner Business iPhone 12" onclick="this.classList.toggle('selected')">📱 Business iPhone 12</button>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:10px;">🔔 Um lembrete será gerado para a tentativa de reagendamento</div>
+      </div>
+      <div id="ef-perda-wrap" style="grid-column:span 2;display:none;">
+        <label>Motivo da Perda</label>
+        <select id="ef-perda">
+          <option value="">Selecionar motivo...</option>
+          <option>Sem Orçamento</option><option>Sem Fit</option>
+          <option>Sem Resposta</option><option>Já fechou com concorrente</option>
+          <option>Fora de SLA - Quantidade de Clientes</option>
+          <option>Fora de SLA - Não é contabilidade</option>
+          <option>Fora de SLA - Não usa sistema</option>
+        </select>
+      </div>
+      <div style="grid-column:span 2;"><label>Script / Abordagem</label><textarea id="ef-script" rows="3" placeholder="Descreva o script ou abordagem utilizado..."></textarea></div>
+      <div style="grid-column:span 2;">
+        <label>Follow-up Agendado?</label>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:4px;">
+          <input type="checkbox" id="ef-follow" style="width:auto;" onchange="handleEditFollowChange()" />
+          <span style="font-size:12px;color:var(--text-secondary);">Marcar para follow-up</span>
+        </div>
+        <div id="ef-follow-wrap" style="display:none;margin-top:12px;background:rgba(139,92,246,.06);border:1px solid rgba(139,92,246,.25);border-radius:10px;padding:14px 16px;">
+          <div style="font-size:12px;font-weight:700;color:var(--accent-violet);margin-bottom:12px;">⭐ Configurar Follow-up</div>
+          <div class="form-grid fg-2" style="gap:12px;">
+            <div>
+              <label>📅 Data e Hora do Follow-up *</label>
+              <input type="datetime-local" id="ef-follow-date" />
+            </div>
+            <div>
+              <label>📲 Modo de Contato *</label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="ef-follow-canal-btns">
+                <button type="button" class="cad-btn" data-val="Ligação" onclick="toggleFollowCanal(this,'ef')">📞 Ligação</button>
+                <button type="button" class="cad-btn" data-val="WhatsApp" onclick="toggleFollowCanal(this,'ef')">💬 WhatsApp</button>
+                <button type="button" class="cad-btn" data-val="Email" onclick="toggleFollowCanal(this,'ef')">📧 Email</button>
+              </div>
+            </div>
+          </div>
+          <div id="ef-follow-ligacao-wrap" style="display:none;margin-top:10px;">
+            <label>☁️ Canal de Ligação</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="ef-follow-ligacao-btns">
+              <button type="button" class="cad-btn" data-val="Zenvia" onclick="this.classList.toggle('selected')">☁️ Zenvia</button>
+              <button type="button" class="cad-btn" data-val="Hubspot" onclick="this.classList.toggle('selected')">🟠 Hubspot</button>
+              <button type="button" class="cad-btn" data-val="WhatsApp Ligação" onclick="this.classList.toggle('selected')">💬 WhatsApp Lig.</button>
+            </div>
+          </div>
+          <div id="ef-follow-wa-wrap" style="display:none;margin-top:10px;">
+            <label>📱 Conta WhatsApp</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="ef-follow-wa-btns">
+              <button type="button" class="cad-btn" data-val="Abner Pessoal" onclick="this.classList.toggle('selected')">📱 Abner Pessoal</button>
+              <button type="button" class="cad-btn" data-val="Abner Business iPhone 15" onclick="this.classList.toggle('selected')">📱 Business iPhone 15</button>
+              <button type="button" class="cad-btn" data-val="Abner Business iPhone 12" onclick="this.classList.toggle('selected')">📱 Business iPhone 12</button>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--accent-violet);margin-top:10px;display:flex;align-items:center;gap:6px;">
+            <span>🔔</span><span>Um lembrete aparecerá no sino quando chegar a hora do follow-up</span>
+          </div>
+        </div>
+      </div>
+      <div style="grid-column:span 2;"><label>Observações</label><textarea id="ef-obs" rows="2"></textarea></div>
+    </div>
+    <input type="hidden" id="ef-id" />
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:20px;">
+      <button class="btn btn-ghost" onclick="closeModal('editLead')">Cancelar</button>
+      <button class="btn btn-primary" onclick="updateLead()">💾 Atualizar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD SCRIPT MODAL -->
+<div class="modal-overlay" id="modal-addScript" style="display:none;" onclick="closeModalOutside(event,'addScript')">
+  <div class="modal-box" style="max-width:620px;" onclick="event.stopPropagation()">
+    <div class="modal-title">📝 Novo Script de Qualificação</div>
+    <div class="form-grid fg-2">
+      <div><label>Nome do Script *</label><input type="text" id="s-nome" placeholder="Ex: SPIN Selling v2" /></div>
+      <div><label>Objetivo Principal</label><input type="text" id="s-objetivo" placeholder="Ex: Qualificação de orçamento e fit" /></div>
+      <div style="grid-column:span 2;"><label>Categoria / Tipo</label>
+        <select id="s-categoria">
+          <option value="">Selecionar...</option>
+          <option>Qualificação</option><option>Abertura</option><option>Objeção</option>
+          <option>Fechamento</option><option>Follow-up</option><option>Reativação</option>
+        </select>
+      </div>
+      <div style="grid-column:span 2;"><label>Roteiro Completo / Perguntas-chave</label>
+        <textarea id="s-desc" rows="6" placeholder="Descreva as perguntas ou passos principais do script. Ex:&#10;1. Abertura: 'Oi [Nome], tudo bem? Aqui é o Abner da [Empresa]...'&#10;2. Situação: 'Me conta, como vocês gerenciam hoje...'&#10;3. Problema: 'Você já teve dificuldade com...'&#10;4. Implicação: 'Quanto isso impacta...?'&#10;5. Necessidade: 'Se existisse uma solução que...'"></textarea>
+      </div>
+      <div style="grid-column:span 2;"><label>Notas / Observações Internas</label>
+        <textarea id="s-notas" rows="2" placeholder="Ex: Funciona melhor para leads de Google Ads com ticket acima de R$800..."></textarea>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:20px;">
+      <button class="btn btn-ghost" onclick="closeModal('addScript')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveScript()">💾 Salvar Script</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TAREFA MODAL -->
+<div class="modal-overlay" id="modal-addTarefa" style="display:none;" onclick="closeModalOutside(event,'addTarefa')">
+  <div class="modal-box" style="max-width:620px;" onclick="event.stopPropagation()">
+    <div class="modal-title">✅ Nova Tarefa</div>
+    <div class="form-grid fg-2">
+      <div style="grid-column:span 2;"><label>Nome da Tarefa *</label>
+        <input type="text" id="t-nome" placeholder="Ex: Ligar para leads da campanha de Google Ads de maio" />
+      </div>
+      <div>
+        <label>📅 Data e Hora *</label>
+        <input type="datetime-local" id="t-data" />
+      </div>
+      <div>
+        <label>🎯 Prioridade *</label>
+        <select id="t-prioridade">
+          <option value="Alta">🔴 Alta — Urgente</option>
+          <option value="Média" selected>🟡 Média — Importante</option>
+          <option value="Baixa">🟢 Baixa — Pode esperar</option>
+        </select>
+      </div>
+      <div>
+        <label>📌 Status</label>
+        <select id="t-status">
+          <option value="Pendente">Pendente</option>
+          <option value="Em Andamento">Em Andamento</option>
+          <option value="Concluída">Concluída</option>
+        </select>
+      </div>
+      <div>
+        <label>🏷 Categoria</label>
+        <select id="t-categoria">
+          <option value="">Sem categoria</option>
+          <option>Follow-up</option><option>Prospecção</option><option>Reunião</option>
+          <option>Relatório</option><option>Treinamento</option><option>Operacional</option>
+        </select>
+      </div>
+      <div style="grid-column:span 2;"><label>📝 Descrição Detalhada</label>
+        <textarea id="t-desc" rows="5" placeholder="Descreva em detalhes o que precisa ser feito, contexto, objetivos, leads envolvidos, resultados esperados..."></textarea>
+      </div>
+      <div style="grid-column:span 2;"><label>📎 Links / Referências</label>
+        <input type="text" id="t-link" placeholder="Ex: https://... ou nome do documento" />
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:20px;">
+      <button class="btn btn-ghost" onclick="closeModal('addTarefa')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveTarefa()">💾 Salvar Tarefa</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT TAREFA MODAL -->
+<div class="modal-overlay" id="modal-editTarefa" style="display:none;" onclick="closeModalOutside(event,'editTarefa')">
+  <div class="modal-box" style="max-width:620px;" onclick="event.stopPropagation()">
+    <div class="modal-title">✏️ Editar Tarefa</div>
+    <div class="form-grid fg-2">
+      <div style="grid-column:span 2;"><label>Nome da Tarefa *</label><input type="text" id="et-nome" /></div>
+      <div><label>📅 Data e Hora</label><input type="datetime-local" id="et-data" /></div>
+      <div><label>🎯 Prioridade</label>
+        <select id="et-prioridade">
+          <option value="Alta">🔴 Alta</option><option value="Média">🟡 Média</option><option value="Baixa">🟢 Baixa</option>
+        </select>
+      </div>
+      <div><label>📌 Status</label>
+        <select id="et-status">
+          <option value="Pendente">Pendente</option><option value="Em Andamento">Em Andamento</option><option value="Concluída">Concluída</option>
+        </select>
+      </div>
+      <div><label>🏷 Categoria</label>
+        <select id="et-categoria">
+          <option value="">Sem categoria</option>
+          <option>Follow-up</option><option>Prospecção</option><option>Reunião</option>
+          <option>Relatório</option><option>Treinamento</option><option>Operacional</option>
+        </select>
+      </div>
+      <div style="grid-column:span 2;"><label>📝 Descrição Detalhada</label><textarea id="et-desc" rows="5"></textarea></div>
+      <div style="grid-column:span 2;"><label>📎 Links / Referências</label><input type="text" id="et-link" /></div>
+    </div>
+    <input type="hidden" id="et-id" />
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:20px;">
+      <button class="btn btn-ghost" onclick="closeModal('editTarefa')">Cancelar</button>
+      <button class="btn btn-primary" onclick="updateTarefa()">💾 Atualizar</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-overlay" id="modal-confirm" style="display:none;">
+  <div class="modal-box" style="max-width:380px;">
+    <div class="modal-title">⚠️ Confirmar Ação</div>
+    <p id="confirmText" style="font-size:13px;color:var(--text-secondary);margin-bottom:20px;"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn btn-ghost" onclick="closeModal('confirm')">Cancelar</button>
+      <button class="btn btn-danger" id="confirmBtn">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div class="modal-overlay" id="modal-import" style="display:none;" onclick="closeModalOutside(event,'import')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-title">📂 Importar Leads via CSV/Excel</div>
+    <p style="font-size:12px;color:var(--text-secondary);margin-bottom:16px;">
+      Faça upload de um CSV com colunas: <strong>nome, canal, status, script, chegada, observacao</strong>
+    </p>
+    <input type="file" id="importFile" accept=".csv,.xlsx" style="margin-bottom:16px;" onchange="importLeads(this)" />
+    <div id="importPreview" style="font-size:12px;color:var(--text-secondary);"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+      <button class="btn btn-ghost" onclick="closeModal('import')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== STATE =====================
+let leads = JSON.parse(localStorage.getItem('sdr_leads') || '[]');
+let scripts = JSON.parse(localStorage.getItem('sdr_scripts') || '[]');
+let tarefas = JSON.parse(localStorage.getItem('sdr_tarefas') || '[]');
+let notifHistory = JSON.parse(localStorage.getItem('sdr_notif_history') || '[]');
+let charts = {};
+
+// ===================== UTILS =====================
+const save = () => {
+  localStorage.setItem('sdr_leads', JSON.stringify(leads));
+  localStorage.setItem('sdr_scripts', JSON.stringify(scripts));
+  localStorage.setItem('sdr_tarefas', JSON.stringify(tarefas));
+  localStorage.setItem('sdr_notif_history', JSON.stringify(notifHistory));
+};
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+const fmtDate = d => d ? new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}) : '—';
+const fmtR$ = v => 'R$ ' + (v||0).toLocaleString('pt-BR');
+
+const STATUS_COLORS = {
+  'Tentativa': 'badge-amber',
+  'Conectado': 'badge-blue',
+  'Agendado - SLA': 'badge-emerald',
+  'Qualificado': 'badge-teal',
+  'Gerou Contrato': 'badge-indigo',
+  'Perdido': 'badge-rose',
+  'No Show': 'badge-gray',
+  'Retornar Contato': 'badge-violet'
+};
+const CANAL_COLORS = {
+  'Site': '#3b82f6','Instagram': '#ec4899','Google Ads': '#f59e0b',
+  'Indicação': '#10b981','Evento': '#8b5cf6','Hubspot': '#f97316'
+};
+
+// ===================== NAVIGATION =====================
+function switchPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.target.classList.add('active');
+  if (id === 'dashboard') renderDashboard();
+  if (id === 'leads') renderLeadsTable();
+  if (id === 'ab') renderAB();
+  if (id === 'cadencia') renderCadencia();
+  if (id === 'insights') generateInsights();
+  if (id === 'melhorias') renderMelhorias();
+  if (id === 'tarefas') renderTarefas();
+}
+
+// ===================== MODAL =====================
+function openModal(id) { document.getElementById('modal-' + id).style.display = 'flex'; }
+function closeModal(id) { document.getElementById('modal-' + id).style.display = 'none'; }
+function closeModalOutside(e, id) { if (e.target === document.getElementById('modal-' + id)) closeModal(id); }
+
+function showConfirm(text, cb) {
+  document.getElementById('confirmText').textContent = text;
+  document.getElementById('confirmBtn').onclick = () => { cb(); closeModal('confirm'); };
+  openModal('confirm');
+}
+function confirmClearAll() {
+  showConfirm('Tem certeza que deseja apagar TODOS os leads? Esta ação é irreversível.', () => {
+    leads = []; save(); renderLeadsTable(); renderDashboard();
+  });
+}
+
+// ===================== STATUS CHANGE =====================
+function handleStatusChange() {
+  const s = document.getElementById('f-status').value;
+  document.getElementById('f-perda-wrap').style.display = s === 'Perdido' ? '' : 'none';
+  document.getElementById('f-retorno-wrap').style.display = s === 'Retornar Contato' ? '' : 'none';
+  document.getElementById('f-noshow-wrap').style.display = s === 'No Show' ? '' : 'none';
+  if (s !== 'Retornar Contato') {
+    document.getElementById('f-retorno').value = '';
+    document.querySelectorAll('#f-retorno-canal-btns .cad-btn').forEach(b => b.classList.remove('selected'));
+  }
+  if (s !== 'No Show') {
+    document.getElementById('f-noshow-date').value = '';
+    document.querySelectorAll('#f-noshow-canal-btns .cad-btn, #f-noshow-ligacao-btns .cad-btn, #f-noshow-wa-btns .cad-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('f-noshow-ligacao-wrap').style.display = 'none';
+    document.getElementById('f-noshow-wa-wrap').style.display = 'none';
+  }
+}
+function handleEditStatusChange() {
+  const s = document.getElementById('ef-status').value;
+  document.getElementById('ef-perda-wrap').style.display = s === 'Perdido' ? '' : 'none';
+  document.getElementById('ef-retorno-wrap').style.display = s === 'Retornar Contato' ? '' : 'none';
+  document.getElementById('ef-noshow-wrap').style.display = s === 'No Show' ? '' : 'none';
+}
+
+// ===================== NO SHOW CANAL TOGGLE =====================
+function toggleNoshowCanal(btn, pfx) {
+  btn.classList.toggle('selected');
+  const selected = [...document.querySelectorAll(`#${pfx}-noshow-canal-btns .cad-btn.selected`)].map(b => b.dataset.val);
+  document.getElementById(`${pfx}-noshow-ligacao-wrap`).style.display = selected.includes('Ligação') ? '' : 'none';
+  document.getElementById(`${pfx}-noshow-wa-wrap`).style.display = selected.includes('WhatsApp') ? '' : 'none';
+}
+
+// ===================== FOLLOW CANAL TOGGLE =====================
+function toggleFollowCanal(btn, pfx) {
+  btn.classList.toggle('selected');
+  const selected = [...document.querySelectorAll(`#${pfx}-follow-canal-btns .cad-btn.selected`)].map(b => b.dataset.val);
+  document.getElementById(`${pfx}-follow-ligacao-wrap`).style.display = selected.includes('Ligação') ? '' : 'none';
+  document.getElementById(`${pfx}-follow-wa-wrap`).style.display = selected.includes('WhatsApp') ? '' : 'none';
+}
+
+// ===================== FOLLOW-UP TOGGLE =====================
+function handleFollowChange() {
+  const checked = document.getElementById('f-follow').checked;
+  document.getElementById('f-follow-wrap').style.display = checked ? '' : 'none';
+  if (!checked) {
+    document.getElementById('f-follow-date').value = '';
+    document.querySelectorAll('#f-follow-canal-btns .cad-btn, #f-follow-ligacao-btns .cad-btn, #f-follow-wa-btns .cad-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('f-follow-ligacao-wrap').style.display = 'none';
+    document.getElementById('f-follow-wa-wrap').style.display = 'none';
+  }
+}
+function handleEditFollowChange() {
+  const checked = document.getElementById('ef-follow').checked;
+  document.getElementById('ef-follow-wrap').style.display = checked ? '' : 'none';
+  if (!checked) {
+    document.getElementById('ef-follow-date').value = '';
+    document.querySelectorAll('#ef-follow-canal-btns .cad-btn, #ef-follow-ligacao-btns .cad-btn, #ef-follow-wa-btns .cad-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('ef-follow-ligacao-wrap').style.display = 'none';
+    document.getElementById('ef-follow-wa-wrap').style.display = 'none';
+  }
+}
+function toggleCad(btn) {
+  btn.classList.toggle('selected');
+  const hasCad = cad => [...document.querySelectorAll('#f-cad-btns .cad-btn.selected')].map(b=>b.dataset.val).includes(cad);
+  document.getElementById('f-wa-wrap').style.display = hasCad('WhatsApp') ? '' : 'none';
+  document.getElementById('f-call-wrap').style.display = hasCad('Ligação') ? '' : 'none';
+}
+function toggleWA(btn) { btn.classList.toggle('selected'); }
+function toggleCall(btn) { btn.classList.toggle('selected'); }
+
+// ===================== SAVE LEAD =====================
+function saveLead() {
+  const nome = document.getElementById('f-nome').value.trim();
+  const canal = document.getElementById('f-canal').value;
+  if (!nome || !canal) { alert('Preencha Nome e Canal.'); return; }
+  const status = document.getElementById('f-status').value;
+
+  // Retorno
+  const retorno = document.getElementById('f-retorno').value;
+  if (status === 'Retornar Contato' && !retorno) {
+    alert('Preencha a data e hora do retorno de contato.'); return;
+  }
+  const retornoCanal = [...document.querySelectorAll('#f-retorno-canal-btns .cad-btn.selected')].map(b=>b.dataset.val);
+
+  // Follow-up
+  const follow = document.getElementById('f-follow').checked;
+  const followDate = document.getElementById('f-follow-date').value;
+  const followCanal = [...document.querySelectorAll('#f-follow-canal-btns .cad-btn.selected')].map(b=>b.dataset.val);
+  const followLigacao = [...document.querySelectorAll('#f-follow-ligacao-btns .cad-btn.selected')].map(b=>b.dataset.val);
+  const followWA = [...document.querySelectorAll('#f-follow-wa-btns .cad-btn.selected')].map(b=>b.dataset.val);
+  if (follow && !followDate) { alert('Preencha a data e hora do follow-up.'); return; }
+
+  // No Show reagend
+  const noshowDate = document.getElementById('f-noshow-date').value;
+  const noshowCanal = [...document.querySelectorAll('#f-noshow-canal-btns .cad-btn.selected')].map(b=>b.dataset.val);
+  const noshowLigacao = [...document.querySelectorAll('#f-noshow-ligacao-btns .cad-btn.selected')].map(b=>b.dataset.val);
+  const noshowWA = [...document.querySelectorAll('#f-noshow-wa-btns .cad-btn.selected')].map(b=>b.dataset.val);
+
+  const cad = [...document.querySelectorAll('#f-cad-btns .cad-btn.selected')].map(b=>b.dataset.val);
+  const wa = [...document.querySelectorAll('#f-wa-btns .cad-btn.selected')].map(b=>b.dataset.val);
+  const call = [...document.querySelectorAll('#f-call-btns .cad-btn.selected')].map(b=>b.dataset.val);
+
+  const lead = {
+    id: uid(), nome, canal, status,
+    script: document.getElementById('f-script').value.trim(),
+    chegada: document.getElementById('f-chegada').value || new Date().toISOString().slice(0,16),
+    perda: document.getElementById('f-perda').value,
+    obs: document.getElementById('f-obs').value.trim(),
+    follow, followDate: follow ? followDate : null,
+    followCanal: follow ? followCanal : [],
+    followLigacao: follow ? followLigacao : [],
+    followWA: follow ? followWA : [],
+    cadencia: cad, whatsapp: wa, ligacao: call,
+    retornoDate: retorno || null, retornoCanal,
+    noshowDate: status==='No Show' ? noshowDate : null,
+    noshowCanal: status==='No Show' ? noshowCanal : [],
+    noshowLigacao: status==='No Show' ? noshowLigacao : [],
+    noshowWA: status==='No Show' ? noshowWA : [],
+    createdAt: Date.now()
+  };
+  leads.unshift(lead);
+  save();
+  closeModal('addLead');
+  resetAddForm();
+  renderLeadsTable();
+  renderDashboard();
+  scheduleNotifs();
+}
+
+function resetAddForm() {
+  ['f-nome','f-script','f-obs','f-retorno','f-follow-date','f-noshow-date'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-canal').value = '';
+  document.getElementById('f-status').value = 'Tentativa';
+  document.getElementById('f-perda').value = '';
+  document.getElementById('f-follow').checked = false;
+  document.getElementById('f-chegada').value = '';
+  document.querySelectorAll('#f-cad-btns .cad-btn, #f-wa-btns .cad-btn, #f-call-btns .cad-btn, #f-retorno-canal-btns .cad-btn, #f-follow-canal-btns .cad-btn, #f-follow-ligacao-btns .cad-btn, #f-follow-wa-btns .cad-btn, #f-noshow-canal-btns .cad-btn, #f-noshow-ligacao-btns .cad-btn, #f-noshow-wa-btns .cad-btn').forEach(b => b.classList.remove('selected'));
+  ['f-perda-wrap','f-retorno-wrap','f-follow-wrap','f-wa-wrap','f-call-wrap','f-noshow-wrap','f-follow-ligacao-wrap','f-follow-wa-wrap','f-noshow-ligacao-wrap','f-noshow-wa-wrap'].forEach(id => document.getElementById(id).style.display = 'none');
+}
+
+// ===================== EDIT LEAD =====================
+function editLead(id) {
+  const l = leads.find(x => x.id === id);
+  if (!l) return;
+  document.getElementById('ef-id').value = l.id;
+  document.getElementById('ef-nome').value = l.nome;
+  document.getElementById('ef-canal').value = l.canal;
+  document.getElementById('ef-status').value = l.status;
+  document.getElementById('ef-script').value = l.script || '';
+  document.getElementById('ef-chegada').value = l.chegada || '';
+  document.getElementById('ef-perda').value = l.perda || '';
+  document.getElementById('ef-obs').value = l.obs || '';
+  document.getElementById('ef-retorno').value = l.retornoDate || '';
+  // Retorno canal
+  document.querySelectorAll('#ef-retorno-canal-btns .cad-btn').forEach(b => {
+    b.classList.toggle('selected', (l.retornoCanal||[]).includes(b.dataset.val));
+  });
+  document.getElementById('ef-perda-wrap').style.display = l.status === 'Perdido' ? '' : 'none';
+  document.getElementById('ef-retorno-wrap').style.display = l.status === 'Retornar Contato' ? '' : 'none';
+  document.getElementById('ef-noshow-wrap').style.display = l.status === 'No Show' ? '' : 'none';
+  document.getElementById('ef-noshow-date').value = l.noshowDate || '';
+  document.querySelectorAll('#ef-noshow-canal-btns .cad-btn').forEach(b => b.classList.toggle('selected', (l.noshowCanal||[]).includes(b.dataset.val)));
+  document.querySelectorAll('#ef-noshow-ligacao-btns .cad-btn').forEach(b => b.classList.toggle('selected', (l.noshowLigacao||[]).includes(b.dataset.val)));
+  document.querySelectorAll('#ef-noshow-wa-btns .cad-btn').forEach(b => b.classList.toggle('selected', (l.noshowWA||[]).includes(b.dataset.val)));
+  document.getElementById('ef-noshow-ligacao-wrap').style.display = (l.noshowCanal||[]).includes('Ligação') ? '' : 'none';
+  document.getElementById('ef-noshow-wa-wrap').style.display = (l.noshowCanal||[]).includes('WhatsApp') ? '' : 'none';
+  // Follow-up
+  document.getElementById('ef-follow').checked = !!l.follow;
+  document.getElementById('ef-follow-date').value = l.followDate || '';
+  document.getElementById('ef-follow-wrap').style.display = l.follow ? '' : 'none';
+  document.querySelectorAll('#ef-follow-canal-btns .cad-btn').forEach(b => b.classList.toggle('selected', (l.followCanal||[]).includes(b.dataset.val)));
+  document.querySelectorAll('#ef-follow-ligacao-btns .cad-btn').forEach(b => b.classList.toggle('selected', (l.followLigacao||[]).includes(b.dataset.val)));
+  document.querySelectorAll('#ef-follow-wa-btns .cad-btn').forEach(b => b.classList.toggle('selected', (l.followWA||[]).includes(b.dataset.val)));
+  document.getElementById('ef-follow-ligacao-wrap').style.display = (l.followCanal||[]).includes('Ligação') ? '' : 'none';
+  document.getElementById('ef-follow-wa-wrap').style.display = (l.followCanal||[]).includes('WhatsApp') ? '' : 'none';
+  openModal('editLead');
+}
+
+function updateLead() {
+  const id = document.getElementById('ef-id').value;
+  const idx = leads.findIndex(x => x.id === id);
+  if (idx === -1) return;
+  const status = document.getElementById('ef-status').value;
+  const retorno = document.getElementById('ef-retorno').value;
+  if (status === 'Retornar Contato' && !retorno) { alert('Preencha a data e hora do retorno.'); return; }
+  const follow = document.getElementById('ef-follow').checked;
+  const followDate = document.getElementById('ef-follow-date').value;
+  if (follow && !followDate) { alert('Preencha a data e hora do follow-up.'); return; }
+  leads[idx] = {
+    ...leads[idx],
+    nome: document.getElementById('ef-nome').value,
+    canal: document.getElementById('ef-canal').value,
+    status,
+    script: document.getElementById('ef-script').value,
+    chegada: document.getElementById('ef-chegada').value,
+    perda: document.getElementById('ef-perda').value,
+    obs: document.getElementById('ef-obs').value,
+    retornoDate: retorno || null,
+    retornoCanal: [...document.querySelectorAll('#ef-retorno-canal-btns .cad-btn.selected')].map(b=>b.dataset.val),
+    follow,
+    followDate: follow ? followDate : null,
+    followCanal: [...document.querySelectorAll('#ef-follow-canal-btns .cad-btn.selected')].map(b=>b.dataset.val),
+    followLigacao: [...document.querySelectorAll('#ef-follow-ligacao-btns .cad-btn.selected')].map(b=>b.dataset.val),
+    followWA: [...document.querySelectorAll('#ef-follow-wa-btns .cad-btn.selected')].map(b=>b.dataset.val),
+    noshowDate: status==='No Show' ? document.getElementById('ef-noshow-date').value : null,
+    noshowCanal: [...document.querySelectorAll('#ef-noshow-canal-btns .cad-btn.selected')].map(b=>b.dataset.val),
+    noshowLigacao: [...document.querySelectorAll('#ef-noshow-ligacao-btns .cad-btn.selected')].map(b=>b.dataset.val),
+    noshowWA: [...document.querySelectorAll('#ef-noshow-wa-btns .cad-btn.selected')].map(b=>b.dataset.val)
+  };
+  save();
+  closeModal('editLead');
+  renderLeadsTable();
+  renderDashboard();
+  scheduleNotifs();
+}
+
+function deleteLead(id) {
+  showConfirm('Excluir este lead permanentemente?', () => {
+    leads = leads.filter(x => x.id !== id);
+    save(); renderLeadsTable(); renderDashboard();
+  });
+}
+
+// ===================== BULK ACTIONS =====================
+function toggleAll(cb) {
+  document.querySelectorAll('.row-cb').forEach(c => c.checked = cb.checked);
+}
+function deleteSelected() {
+  const ids = [...document.querySelectorAll('.row-cb:checked')].map(c => c.dataset.id);
+  if (!ids.length) { alert('Selecione ao menos um lead.'); return; }
+  showConfirm(`Excluir ${ids.length} lead(s) selecionado(s)?`, () => {
+    leads = leads.filter(x => !ids.includes(x.id));
+    save(); renderLeadsTable(); renderDashboard();
+  });
+}
+
+// ===================== EXPORT CSV =====================
+function exportCSV() {
+  const headers = ['Nome','Canal','Status','Script','Chegada','Cadência','WhatsApp','Ligação','Follow','Perda','Observações'];
+  const rows = leads.map(l => [
+    l.nome, l.canal, l.status, l.script || '',
+    fmtDate(l.chegada), (l.cadencia||[]).join(';'),
+    (l.whatsapp||[]).join(';'), (l.ligacao||[]).join(';'),
+    l.follow ? 'Sim' : 'Não', l.perda || '', l.obs || ''
+  ]);
+  const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + csv);
+  a.download = 'leads_sdr_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+}
+
+// ===================== IMPORT CSV =====================
+function importLeads(input) {
+  const file = input.files[0];
+  if (!file) return;
+  Papa.parse(file, {
+    header: true, skipEmptyLines: true,
+    complete: results => {
+      let added = 0;
+      results.data.forEach(row => {
+        if (!row.nome && !row.Nome) return;
+        leads.unshift({
+          id: uid(),
+          nome: row.nome || row.Nome || '',
+          canal: row.canal || row.Canal || 'Site',
+          status: row.status || row.Status || 'Tentativa',
+          script: row.script || row.Script || '',
+          chegada: row.chegada || row.Chegada || new Date().toISOString().slice(0,16),
+          perda: row.perda || row.Perda || '',
+          obs: row.observacao || row.Observacao || '',
+          follow: false, cadencia: [], whatsapp: [], ligacao: [],
+          createdAt: Date.now()
+        });
+        added++;
+      });
+      save();
+      document.getElementById('importPreview').textContent = `✅ ${added} leads importados com sucesso!`;
+      renderLeadsTable(); renderDashboard();
+    }
+  });
+}
+
+// ===================== NOTIFICATIONS =====================
+function scheduleNotifs() {
+  const now = Date.now();
+  leads.forEach(l => {
+    if (l.status === 'Retornar Contato' && l.retornoDate) {
+      const diff = new Date(l.retornoDate).getTime() - now;
+      if (diff > 0 && diff < 86400000) setTimeout(() => showToastNotif(l, 'retorno'), Math.max(0, diff));
+    }
+    if (l.follow && l.followDate) {
+      const diff = new Date(l.followDate).getTime() - now;
+      if (diff > 0 && diff < 86400000) setTimeout(() => showToastNotif(l, 'follow'), Math.max(0, diff));
+    }
+    if (l.status === 'No Show' && l.noshowDate) {
+      const diff = new Date(l.noshowDate).getTime() - now;
+      if (diff > 0 && diff < 86400000) setTimeout(() => showToastNotif(l, 'noshow'), Math.max(0, diff));
+    }
+  });
+}
+
+function showToastNotif(lead, type) {
+  const cfg = {
+    retorno: { icon:'🔁', color:'var(--accent-amber)',   msg:`Retornar via: ${(lead.retornoCanal||[]).join(', ')||'—'}` },
+    follow:  { icon:'⭐', color:'var(--accent-violet)',  msg:`Follow-up: ${(lead.followCanal||[]).join(', ')||'—'}` },
+    noshow:  { icon:'👻', color:'var(--text-secondary)', msg:`Reagendar via: ${(lead.noshowCanal||[]).join(', ')||'—'}` }
+  }[type];
+  const n = document.createElement('div');
+  n.className = 'notif-item fade-in';
+  n.innerHTML = `<div class="notif-dot" style="background:${cfg.color}"></div>
+    <div><strong>${cfg.icon} ${lead.nome}</strong><br><span style="color:var(--text-muted);font-size:10px;">${cfg.msg}</span></div>`;
+  document.getElementById('notifList').prepend(n);
+  updateNotifBadge();
+}
+
+function updateNotifBadge() {
+  const now = Date.now() + 3600000;
+  const count =
+    leads.filter(l => l.status==='Retornar Contato' && l.retornoDate && new Date(l.retornoDate).getTime()<=now).length +
+    leads.filter(l => l.follow && l.followDate && new Date(l.followDate).getTime()<=now).length +
+    leads.filter(l => l.status==='No Show' && l.noshowDate && new Date(l.noshowDate).getTime()<=now).length;
+  const badge = document.getElementById('notifCount');
+  if (count > 0) { badge.textContent = count; badge.style.display = 'inline'; }
+  else badge.style.display = 'none';
+}
+
+function markAllNotifRead() {
+  // save current active items to history
+  const now = Date.now();
+  const items = [];
+  leads.filter(l => l.status==='Retornar Contato' && l.retornoDate).forEach(l => items.push({ nome:l.nome, canal:l.canal, type:'retorno', detail:`via: ${(l.retornoCanal||[]).join(', ')||'—'}`, date:l.retornoDate, archivedAt:now }));
+  leads.filter(l => l.follow && l.followDate).forEach(l => items.push({ nome:l.nome, canal:l.canal, type:'follow', detail:`Follow-up: ${(l.followCanal||[]).join(', ')||'—'}`, date:l.followDate, archivedAt:now }));
+  leads.filter(l => l.status==='No Show' && l.noshowDate).forEach(l => items.push({ nome:l.nome, canal:l.canal, type:'noshow', detail:`Reagendar: ${(l.noshowCanal||[]).join(', ')||'—'}`, date:l.noshowDate, archivedAt:now }));
+  notifHistory.unshift(...items);
+  if (notifHistory.length > 100) notifHistory = notifHistory.slice(0,100);
+  save();
+  document.getElementById('notifList').innerHTML = '<div style="color:var(--text-muted);font-size:12px;text-align:center;padding:12px;">✅ Todos marcados como lidos</div>';
+  document.getElementById('notifCount').style.display = 'none';
+}
+
+function clearAllNotifs() {
+  // save to history before clearing
+  markAllNotifRead();
+  document.getElementById('notifList').innerHTML = '<div style="color:var(--text-muted);font-size:12px;text-align:center;padding:12px;">Nenhuma notificação</div>';
+  document.getElementById('notifCount').style.display = 'none';
+}
+
+function switchNotifTab(tab) {
+  const isActive = tab === 'active';
+  document.getElementById('notif-view-active').style.display = isActive ? '' : 'none';
+  document.getElementById('notif-view-history').style.display = isActive ? 'none' : '';
+  document.getElementById('notif-tab-active').style.cssText = isActive ? 'flex:1;font-size:10px;background:var(--accent-blue);color:#fff;' : 'flex:1;font-size:10px;';
+  document.getElementById('notif-tab-history').style.cssText = !isActive ? 'flex:1;font-size:10px;background:var(--accent-blue);color:#fff;' : 'flex:1;font-size:10px;';
+  if (!isActive) renderNotifHistory();
+}
+
+function renderNotifHistory() {
+  const el = document.getElementById('notifHistoryList');
+  if (!notifHistory.length) { el.innerHTML = '<div style="color:var(--text-muted);font-size:12px;text-align:center;padding:16px;">Nenhum lembrete no histórico</div>'; return; }
+  const cfg = { retorno:'🔁', follow:'⭐', noshow:'👻' };
+  el.innerHTML = notifHistory.slice(0,30).map(h => `
+    <div class="notif-item">
+      <div class="notif-dot" style="background:var(--text-muted)"></div>
+      <div style="flex:1;">
+        <div style="font-size:12px;font-weight:600;color:var(--text-secondary);">${cfg[h.type]||'🔔'} ${h.nome}</div>
+        <div style="font-size:10px;color:var(--text-muted);">${h.detail}</div>
+        <div style="font-size:10px;color:var(--text-muted);">Arquivado: ${fmtDate(h.archivedAt)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function toggleNotifPanel() {
+  const p = document.getElementById('notifPanel');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+  if (p.style.display === 'block') renderNotifPanel();
+}
+
+function renderNotifPanel() {
+  const now = Date.now();
+  const list = document.getElementById('notifList');
+  const items = [];
+  leads.filter(l => l.status==='Retornar Contato' && l.retornoDate).forEach(l => items.push({ l, t: new Date(l.retornoDate), type:'retorno' }));
+  leads.filter(l => l.follow && l.followDate).forEach(l => items.push({ l, t: new Date(l.followDate), type:'follow' }));
+  leads.filter(l => l.status==='No Show' && l.noshowDate).forEach(l => items.push({ l, t: new Date(l.noshowDate), type:'noshow' }));
+  items.sort((a,b) => a.t - b.t);
+  if (!items.length) { list.innerHTML = '<div style="color:var(--text-muted);font-size:12px;text-align:center;padding:16px;">Nenhum lembrete pendente</div>'; return; }
+  const cfg = {
+    retorno: { icon:'🔁', color:'var(--accent-amber)',   fn: l=>`Retornar via: ${(l.retornoCanal||[]).join(', ')||'—'}` },
+    follow:  { icon:'⭐', color:'var(--accent-violet)',  fn: l=>`Follow-up: ${(l.followCanal||[]).join(', ')||'—'}` },
+    noshow:  { icon:'👻', color:'var(--text-secondary)', fn: l=>`Reagendar via: ${(l.noshowCanal||[]).join(', ')||'—'}` }
+  };
+  list.innerHTML = items.map(({l, t, type}) => {
+    const c = cfg[type]; const isPast = t <= now;
+    return `<div class="notif-item">
+      <div class="notif-dot" style="background:${isPast?'var(--accent-rose)':c.color}"></div>
+      <div style="flex:1;">
+        <div style="font-size:12px;font-weight:600;">${c.icon} ${l.nome}</div>
+        <div style="font-size:10px;color:var(--text-secondary);">${c.fn(l)}</div>
+        <div style="font-size:10px;color:var(--text-muted);">${isPast?'⚠️ Atrasado: ':'🕐 '}${fmtDate(t)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ===================== LEADS TABLE =====================
+function renderLeadsTable() {
+  const q = (document.getElementById('searchLead')?.value || '').toLowerCase();
+  const fCanal = document.getElementById('filterCanal')?.value || '';
+  const fStatus = document.getElementById('filterStatus')?.value || '';
+  let filtered = leads.filter(l => {
+    if (q && !l.nome.toLowerCase().includes(q) && !l.canal.toLowerCase().includes(q)) return false;
+    if (fCanal && l.canal !== fCanal) return false;
+    if (fStatus && l.status !== fStatus) return false;
+    return true;
+  });
+  const tbody = document.getElementById('leadsTableBody');
+  const empty = document.getElementById('leadsEmpty');
+  if (!filtered.length) { tbody.innerHTML = ''; empty.style.display = ''; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = filtered.map(l => {
+    const badgeCls = STATUS_COLORS[l.status] || 'badge-gray';
+    const cads = (l.cadencia||[]).map(c => `<span class="tag-pill">${c}</span>`).join(' ');
+    const was = (l.whatsapp||[]).map(w => `<span class="tag-pill" style="font-size:10px;">${w}</span>`).join(' ');
+    const calls = (l.ligacao||[]).map(c => `<span class="tag-pill" style="font-size:10px;">${c}</span>`).join(' ');
+    const contactTags = [was, calls].filter(Boolean).join(' ');
+        const retornoInfo = l.status === 'Retornar Contato' && l.retornoDate
+          ? `<div style="font-size:10px;color:var(--accent-amber);margin-top:3px;">📅 ${fmtDate(l.retornoDate)}${(l.retornoCanal||[]).length ? ' · ' + l.retornoCanal.join(', ') : ''}</div>` : '';
+        const noshowInfo = l.status === 'No Show' && l.noshowDate
+          ? `<div style="font-size:10px;color:var(--text-secondary);margin-top:3px;">🔄 Reagend: ${fmtDate(l.noshowDate)}${(l.noshowCanal||[]).length ? ' · ' + l.noshowCanal.join(', ') : ''}</div>` : '';
+    return `<tr>
+      <td><input type="checkbox" class="cb row-cb" data-id="${l.id}" /></td>
+      <td>
+        <div style="font-weight:600;color:var(--text-primary);">${l.nome}</div>
+        ${l.obs ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">${l.obs.slice(0,50)}${l.obs.length>50?'...':''}</div>` : ''}
+      </td>
+      <td><span class="badge badge-gray">${l.canal}</span></td>
+      <td>
+        <span class="badge ${badgeCls}">${l.status}</span>
+        ${retornoInfo}${noshowInfo}
+      </td>
+      <td style="color:var(--text-secondary);">${l.script || '—'}</td>
+      <td style="max-width:120px;">${cads || '<span style="color:var(--text-muted)">—</span>'}</td>
+      <td style="max-width:160px;">${contactTags || '<span style="color:var(--text-muted)">—</span>'}</td>
+      <td style="text-align:center;">${l.follow
+        ? `<div data-tip="Follow-up: ${(l.followCanal||[]).join(', ')||'—'} · ${fmtDate(l.followDate)}">
+            <span style="color:var(--accent-violet);">★</span>
+            ${l.followDate ? `<div style="font-size:10px;color:var(--accent-violet);margin-top:2px;">${fmtDate(l.followDate)}</div>` : ''}
+            ${(l.followCanal||[]).length ? `<div style="font-size:10px;color:var(--text-muted);">${l.followCanal.join(', ')}</div>` : ''}
+           </div>`
+        : '<span style="color:var(--text-muted);">—</span>'}</td>
+      <td style="white-space:nowrap;color:var(--text-secondary);">${fmtDate(l.chegada)}</td>
+      <td style="max-width:140px;font-size:10px;color:var(--accent-rose);">${l.perda || '—'}</td>
+      <td>
+        <div style="display:flex;gap:4px;">
+          <button class="btn btn-ghost btn-sm" onclick="editLead('${l.id}')">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteLead('${l.id}')">🗑</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================== DASHBOARD =====================
+function renderDashboard() {
+  const total = leads.length;
+  const sal = leads.filter(l => l.status === 'Agendado - SLA').length;
+  const qualified = leads.filter(l => l.status === 'Qualificado').length;
+  const contract = leads.filter(l => l.status === 'Gerou Contrato').length;
+  const lost = leads.filter(l => l.status === 'Perdido').length;
+  const noshow = leads.filter(l => l.status === 'No Show').length;
+  const retornar = leads.filter(l => l.status === 'Retornar Contato').length;
+  const followPend = leads.filter(l => l.follow && l.status !== 'Agendado - SLA' && l.status !== 'Perdido').length;
+  const conv = total ? Math.round(sal / total * 100) : 0;
+  const qualRate = total ? Math.round(qualified / total * 100) : 0;
+  const contractRate = sal ? Math.round(contract / sal * 100) : 0;
+
+  document.getElementById('kpi-total').textContent = total;
+  document.getElementById('kpi-sal').textContent = sal;
+  document.getElementById('kpi-sal-rate').textContent = conv + '% de conversão';
+  document.getElementById('kpi-qualified').textContent = qualified;
+  document.getElementById('kpi-contract').textContent = contract;
+  document.getElementById('kpi-conv').textContent = conv + '%';
+  document.getElementById('kpi-lost').textContent = lost;
+  document.getElementById('kpi-noshow').textContent = noshow;
+  document.getElementById('kpi-return').textContent = retornar;
+  document.getElementById('kpi-qual-rate').textContent = qualRate + '%';
+  document.getElementById('kpi-contract-rate').textContent = contractRate + '%';
+  document.getElementById('kpi-follow').textContent = followPend;
+
+  // Response speed
+  const withTime = leads.filter(l => l.chegada);
+  document.getElementById('kpi-speed').textContent = withTime.length ? '< 5 min' : '—';
+
+  renderCanalChart();
+  renderStatusChart();
+  renderFunnel(total, leads.filter(l=>['Conectado','Agendado - SLA','Qualificado','Gerou Contrato'].includes(l.status)).length, sal + qualified + contract);
+  renderLossChart();
+  renderChannelTable();
+}
+
+function destroyChart(key) { if (charts[key]) { charts[key].destroy(); delete charts[key]; } }
+
+function renderCanalChart() {
+  destroyChart('canal');
+  const canais = ['Site','Instagram','Google Ads','Indicação','Evento','Hubspot'];
+  const data = canais.map(c => ({
+    total: leads.filter(l=>l.canal===c).length,
+    sal: leads.filter(l=>l.canal===c && l.status==='Agendado - SLA').length
+  }));
+  const ctx = document.getElementById('chartCanal')?.getContext('2d');
+  if (!ctx) return;
+  charts.canal = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: canais,
+      datasets: [
+        { label: 'Leads', data: data.map(d=>d.total), backgroundColor: 'rgba(59,130,246,0.3)', borderColor: '#3b82f6', borderWidth: 1, borderRadius: 4 },
+        { label: 'Agendados', data: data.map(d=>d.sal), backgroundColor: 'rgba(16,185,129,0.5)', borderColor: '#10b981', borderWidth: 1, borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } },
+      scales: {
+        x: { grid: { color: 'rgba(42,52,80,0.5)' }, ticks: { color: '#64748b', font: { size: 11 } } },
+        y: { grid: { color: 'rgba(42,52,80,0.5)' }, ticks: { color: '#64748b', font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function renderStatusChart() {
+  destroyChart('status');
+  const statuses = ['Tentativa','Conectado','Agendado - SLA','Qualificado','Gerou Contrato','Perdido','No Show','Retornar Contato'];
+  const colors = ['#f59e0b','#3b82f6','#10b981','#14b8a6','#6366f1','#f43f5e','#64748b','#8b5cf6'];
+  const data = statuses.map(s => leads.filter(l=>l.status===s).length);
+  const ctx = document.getElementById('chartStatus')?.getContext('2d');
+  if (!ctx) return;
+  charts.status = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels: statuses, datasets: [{ data, backgroundColor: colors.map(c=>c+'99'), borderColor: colors, borderWidth: 2 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 12, padding: 8 } } }
+    }
+  });
+}
+
+function renderFunnel(total, qual, sal) {
+  const el = document.getElementById('funnelViz');
+  const stages = [
+    { label: 'Leads Recebidos', val: total, color: '#3b82f6', pct: 100 },
+    { label: 'Conectados / Qualificados', val: qual, color: '#8b5cf6', pct: total ? Math.round(qual/total*100) : 0 },
+    { label: 'Agendados - SLA', val: sal, color: '#10b981', pct: total ? Math.round(sal/total*100) : 0 }
+  ];
+  el.innerHTML = stages.map(s => `
+    <div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <span style="font-size:12px;color:var(--text-secondary);">${s.label}</span>
+        <span class="mono" style="font-size:12px;color:var(--text-primary);">${s.val} <span style="color:var(--text-muted);">(${s.pct}%)</span></span>
+      </div>
+      <div style="background:var(--bg-card2);border-radius:6px;overflow:hidden;height:28px;">
+        <div class="funnel-bar" style="width:${s.pct||0}%;background:${s.color}22;border:1px solid ${s.color}44;color:${s.color};">
+          ${s.pct}%
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderLossChart() {
+  destroyChart('loss');
+  const reasons = ['Sem Orçamento','Sem Fit','Sem Resposta','Já fechou com concorrente',
+    'Fora de SLA - Quantidade de Clientes','Fora de SLA - Não é contabilidade','Fora de SLA - Não usa sistema'];
+  const data = reasons.map(r => leads.filter(l=>l.perda===r).length);
+  const ctx = document.getElementById('chartLoss')?.getContext('2d');
+  if (!ctx) return;
+  charts.loss = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: reasons.map(r => r.length > 20 ? r.slice(0,20)+'…' : r),
+      datasets: [{ data, backgroundColor: '#f43f5e55', borderColor: '#f43f5e', borderWidth: 1, borderRadius: 4 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(42,52,80,0.5)' }, ticks: { color: '#64748b', font: { size: 10 } } },
+        y: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+function renderChannelTable() {
+  const canais = ['Site','Instagram','Google Ads','Indicação','Evento','Hubspot'];
+  const tbody = document.getElementById('channelTable');
+  tbody.innerHTML = canais.map(c => {
+    const cls = leads.filter(l=>l.canal===c);
+    if (!cls.length) return '';
+    const sal = cls.filter(l=>l.status==='Agendado - SLA').length;
+    const con = cls.filter(l=>['Conectado','Agendado - SLA','Qualificado','Gerou Contrato'].includes(l.status)).length;
+    const lost = cls.filter(l=>l.status==='Perdido').length;
+    const rate = cls.length ? Math.round(sal/cls.length*100) : 0;
+    const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${CANAL_COLORS[c]};margin-right:6px;"></span>`;
+    return `<tr>
+      <td>${dot}${c}</td>
+      <td class="mono">${cls.length}</td>
+      <td class="mono">${con}</td>
+      <td class="mono" style="color:var(--accent-emerald);">${sal}</td>
+      <td><span class="badge ${rate>=30?'badge-emerald':rate>=15?'badge-amber':'badge-rose'}">${rate}%</span></td>
+      <td class="mono" style="color:var(--accent-rose);">${lost}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================== CADÊNCIA =====================
+function renderCadencia() {
+  // WhatsApp stats
+  const waAccounts = ['Abner Pessoal','Abner Business iPhone 15','Abner Business iPhone 12'];
+  const waEl = document.getElementById('cadWaStats');
+  waEl.innerHTML = waAccounts.map(a => {
+    const count = leads.filter(l=>(l.whatsapp||[]).includes(a)).length;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
+      <span style="font-size:12px;color:var(--text-secondary);">📱 ${a}</span>
+      <span class="mono badge badge-cyan">${count}</span>
+    </div>`;
+  }).join('') || '<div class="empty-state">Sem dados</div>';
+
+  // Call stats
+  const callChannels = ['Zenvia','Hubspot','WhatsApp Ligação'];
+  const callEl = document.getElementById('cadCallStats');
+  callEl.innerHTML = callChannels.map(a => {
+    const count = leads.filter(l=>(l.ligacao||[]).includes(a)).length;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
+      <span style="font-size:12px;color:var(--text-secondary);">${a}</span>
+      <span class="mono badge badge-blue">${count}</span>
+    </div>`;
+  }).join('');
+
+  // Mix chart
+  destroyChart('cad');
+  const cads = ['Ligação','WhatsApp','Email','LinkedIn'];
+  const cadData = cads.map(c => leads.filter(l=>(l.cadencia||[]).includes(c)).length);
+  const ctx = document.getElementById('chartCad')?.getContext('2d');
+  if (ctx) {
+    charts.cad = new Chart(ctx, {
+      type: 'polarArea',
+      data: { labels: cads, datasets: [{ data: cadData, backgroundColor: ['#3b82f644','#10b98144','#f59e0b44','#8b5cf644'], borderColor: ['#3b82f6','#10b981','#f59e0b','#8b5cf6'], borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#94a3b8', font: { size: 10 } } } } }
+    });
+  }
+
+  // Timeline
+  const tl = document.getElementById('cadTimeline');
+  const recent = leads.slice(0,10);
+  if (!recent.length) { tl.innerHTML = '<div class="empty-state">Adicione leads para ver a timeline</div>'; return; }
+  tl.innerHTML = `<div class="tbl-wrap"><table>
+    <thead><tr><th>Lead</th><th>Canal</th><th>Cadência</th><th>WhatsApp</th><th>Ligação</th><th>Status</th></tr></thead>
+    <tbody>${recent.map(l => `<tr>
+      <td style="font-weight:600;">${l.nome}</td>
+      <td><span class="badge badge-gray">${l.canal}</span></td>
+      <td style="max-width:120px;">${(l.cadencia||[]).map(c=>`<span class="tag-pill">${c}</span>`).join(' ') || '—'}</td>
+      <td style="font-size:11px;">${(l.whatsapp||[]).join(', ') || '—'}</td>
+      <td style="font-size:11px;">${(l.ligacao||[]).join(', ') || '—'}</td>
+      <td><span class="badge ${STATUS_COLORS[l.status]||'badge-gray'}">${l.status}</span></td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+// ===================== A/B SCRIPTS =====================
+function saveScript() {
+  const nome = document.getElementById('s-nome').value.trim();
+  if (!nome) { alert('Preencha o nome do script.'); return; }
+  scripts.push({
+    id: uid(),
+    nome,
+    objetivo: document.getElementById('s-objetivo').value,
+    categoria: document.getElementById('s-categoria').value,
+    desc: document.getElementById('s-desc').value,
+    notas: document.getElementById('s-notas').value,
+    createdAt: Date.now()
+  });
+  save();
+  closeModal('addScript');
+  ['s-nome','s-objetivo','s-desc','s-notas'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('s-categoria').value = '';
+  renderAB();
+  populateScriptSelect();
+}
+
+function renderAB() {
+  const scriptNames = [...new Set(leads.map(l=>l.script).filter(Boolean)), ...scripts.map(s=>s.nome)].filter((v,i,a)=>a.indexOf(v)===i);
+
+  destroyChart('ab');
+  const abData = scriptNames.map(n => {
+    const ls = leads.filter(l=>l.script===n);
+    const sal = ls.filter(l=>l.status==='Agendado - SLA').length;
+    const qual = ls.filter(l=>l.status==='Qualificado').length;
+    const contrato = ls.filter(l=>l.status==='Gerou Contrato').length;
+    const perdidos = ls.filter(l=>l.status==='Perdido').length;
+    return { name: n, total: ls.length, sal, qual, contrato, perdidos, rate: ls.length ? Math.round(sal/ls.length*100) : 0 };
+  }).sort((a,b)=>b.rate-a.rate);
+
+  const ctx = document.getElementById('chartAB')?.getContext('2d');
+  if (ctx && abData.length) {
+    charts.ab = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: abData.map(d=>d.name.length>16?d.name.slice(0,16)+'…':d.name),
+        datasets: [
+          { label: 'Total Leads', data: abData.map(d=>d.total), backgroundColor: '#3b82f633', borderColor: '#3b82f6', borderWidth: 1, borderRadius: 4 },
+          { label: 'Agendados SLA', data: abData.map(d=>d.sal), backgroundColor: '#10b98166', borderColor: '#10b981', borderWidth: 1, borderRadius: 4 },
+          { label: 'Qualificados', data: abData.map(d=>d.qual), backgroundColor: '#14b8a666', borderColor: '#14b8a6', borderWidth: 1, borderRadius: 4 },
+          { label: 'Contratos', data: abData.map(d=>d.contrato), backgroundColor: '#6366f166', borderColor: '#6366f1', borderWidth: 1, borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } },
+        scales: {
+          x: { grid: { color: 'rgba(42,52,80,0.5)' }, ticks: { color: '#64748b', font: { size: 10 } } },
+          y: { grid: { color: 'rgba(42,52,80,0.5)' }, ticks: { color: '#64748b', font: { size: 10 } } }
+        }
+      }
+    });
+  }
+
+  const ranking = document.getElementById('abRanking');
+  if (!abData.length) { ranking.innerHTML = '<div class="empty-state">Adicione scripts aos leads</div>'; }
+  else {
+    ranking.innerHTML = abData.slice(0,5).map((d,i) => `
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);">
+        <span style="font-family:'Space Mono';font-size:18px;color:${i===0?'var(--accent-amber)':i===1?'#94a3b8':'var(--text-muted)'};">${['🥇','🥈','🥉','4°','5°'][i]}</span>
+        <div style="flex:1;">
+          <div style="font-size:12px;font-weight:600;">${d.name}</div>
+          <div style="font-size:10px;color:var(--text-muted);">${d.total} leads · ${d.sal} agend. · ${d.contrato} contratos</div>
+        </div>
+        <span class="badge ${d.rate>=30?'badge-emerald':d.rate>=15?'badge-amber':'badge-rose'}">${d.rate}%</span>
+      </div>`).join('');
+  }
+
+  const sl = document.getElementById('scriptsList');
+  const sc = document.getElementById('scriptsCount');
+  if (sc) sc.textContent = `${scripts.length} script${scripts.length !== 1 ? 's' : ''}`;
+  if (!scripts.length) { sl.innerHTML = '<div class="empty-state">Nenhum script cadastrado ainda. Clique em "+ Novo Script" para começar.</div>'; return; }
+  sl.innerHTML = `<div class="gap-grid cols-3" style="margin-top:8px;">${scripts.map(s => {
+    const ls = leads.filter(l=>l.script===s.nome);
+    const sal = ls.filter(l=>l.status==='Agendado - SLA').length;
+    const qual = ls.filter(l=>l.status==='Qualificado').length;
+    const contrato = ls.filter(l=>l.status==='Gerou Contrato').length;
+    const perdidos = ls.filter(l=>l.status==='Perdido').length;
+    const rate = ls.length ? Math.round(sal/ls.length*100) : 0;
+    const catColors = {'Qualificação':'badge-blue','Abertura':'badge-cyan','Objeção':'badge-rose','Fechamento':'badge-emerald','Follow-up':'badge-violet','Reativação':'badge-amber'};
+    return `<div class="card" style="background:var(--bg-card2);">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px;">
+        <div>
+          <div style="font-size:13px;font-weight:700;">${s.nome}</div>
+          ${s.categoria ? `<span class="badge ${catColors[s.categoria]||'badge-gray'}" style="margin-top:4px;">${s.categoria}</span>` : ''}
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deleteScript('${s.id}')" title="Excluir script">🗑</button>
+      </div>
+      ${s.objetivo ? `<div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">🎯 ${s.objetivo}</div>` : ''}
+      ${s.desc ? `<div style="font-size:11px;color:var(--text-secondary);margin-bottom:10px;line-height:1.6;border-left:2px solid var(--border);padding-left:8px;max-height:80px;overflow:hidden;">${s.desc.slice(0,180)}${s.desc.length>180?'…':''}</div>` : ''}
+      ${s.notas ? `<div style="font-size:10px;color:var(--accent-amber);margin-bottom:10px;">📌 ${s.notas}</div>` : ''}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
+        <div style="background:var(--bg-card);border-radius:6px;padding:8px;text-align:center;">
+          <div class="mono" style="font-size:16px;color:var(--accent-blue);">${ls.length}</div>
+          <div style="font-size:10px;color:var(--text-muted);">Leads</div>
+        </div>
+        <div style="background:var(--bg-card);border-radius:6px;padding:8px;text-align:center;">
+          <div class="mono" style="font-size:16px;color:${rate>=30?'var(--accent-emerald)':rate>=15?'var(--accent-amber)':'var(--accent-rose)'};">${rate}%</div>
+          <div style="font-size:10px;color:var(--text-muted);">Conv. SLA</div>
+        </div>
+        <div style="background:var(--bg-card);border-radius:6px;padding:8px;text-align:center;">
+          <div class="mono" style="font-size:16px;color:#14b8a6;">${qual}</div>
+          <div style="font-size:10px;color:var(--text-muted);">Qualif.</div>
+        </div>
+        <div style="background:var(--bg-card);border-radius:6px;padding:8px;text-align:center;">
+          <div class="mono" style="font-size:16px;color:#6366f1;">${contrato}</div>
+          <div style="font-size:10px;color:var(--text-muted);">Contratos</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <span class="badge badge-emerald">${sal} agend.</span>
+        ${perdidos > 0 ? `<span class="badge badge-rose">${perdidos} perdidos</span>` : ''}
+        ${ls.length === 0 ? `<span class="badge badge-gray">sem uso ainda</span>` : ''}
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function deleteScript(id) {
+  showConfirm('Excluir este script permanentemente?', () => {
+    scripts = scripts.filter(s => s.id !== id);
+    save(); renderAB(); populateScriptSelect();
+  });
+}
+
+function populateScriptSelect() {
+  const sel = document.getElementById('f-script-select');
+  if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML = '<option value="">— Selecionar script cadastrado —</option>';
+  scripts.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.nome;
+    opt.textContent = `${s.nome}${s.categoria?' ('+s.categoria+')':''}`;
+    sel.appendChild(opt);
+  });
+  sel.value = current;
+}
+
+function onScriptSelectChange() {
+  const val = document.getElementById('f-script-select').value;
+  if (!val) return;
+  const s = scripts.find(x => x.nome === val);
+  if (s) {
+    document.getElementById('f-script').value = s.desc || s.nome;
+  }
+}
+
+// ===================== INSIGHTS =====================
+function generateInsights() {
+  const total = leads.length;
+  const sal = leads.filter(l=>l.status==='Agendado - SLA').length;
+  const lost = leads.filter(l=>l.status==='Perdido').length;
+  const noshow = leads.filter(l=>l.status==='No Show').length;
+  const conv = total ? Math.round(sal/total*100) : 0;
+
+  // Best canal
+  const canais = ['Site','Instagram','Google Ads','Indicação','Evento','Hubspot'];
+  const canalPerf = canais.map(c => {
+    const ls = leads.filter(l=>l.canal===c);
+    return { c, total: ls.length, sal: ls.filter(l=>l.status==='Agendado - SLA').length, rate: ls.length ? ls.filter(l=>l.status==='Agendado - SLA').length/ls.length*100 : 0 };
+  }).filter(x=>x.total>0).sort((a,b)=>b.rate-a.rate);
+
+  // Best script
+  const scriptNames = [...new Set(leads.map(l=>l.script).filter(Boolean))];
+  const scriptPerf = scriptNames.map(n => {
+    const ls = leads.filter(l=>l.script===n);
+    return { n, total: ls.length, sal: ls.filter(l=>l.status==='Agendado - SLA').length, rate: ls.length ? ls.filter(l=>l.status==='Agendado - SLA').length/ls.length*100 : 0 };
+  }).sort((a,b)=>b.rate-a.rate);
+
+  // SLA analysis
+  const slaLoss = leads.filter(l=>l.perda?.startsWith('Fora de SLA'));
+  const slaReasons = {};
+  slaLoss.forEach(l => { slaReasons[l.perda] = (slaReasons[l.perda]||0)+1; });
+
+  // Diagnóstico
+  const diag = document.getElementById('insightDiag');
+  diag.innerHTML = `
+    ${conv < 10 ? `<div class="insight-card" style="border-color:var(--accent-rose);">
+      <strong>⚠️ Conversão Crítica (${conv}%)</strong><br>Sua taxa de agendamento está abaixo de 10%. Revise seu processo de qualificação e os critérios de ICP (Perfil de Cliente Ideal).
+    </div>` : ''}
+    ${conv >= 10 && conv < 25 ? `<div class="insight-card" style="border-color:var(--accent-amber);">
+      <strong>🟡 Conversão em Desenvolvimento (${conv}%)</strong><br>Você está no caminho certo. Foque em testar 2–3 scripts diferentes e medir a diferença de conversão por canal.
+    </div>` : ''}
+    ${conv >= 25 ? `<div class="insight-card" style="border-color:var(--accent-emerald);">
+      <strong>✅ Boa Conversão (${conv}%)</strong><br>Performance acima da média para SDRs Inbound. Continue iterando nos canais de maior ROI.
+    </div>` : ''}
+    ${canalPerf.length > 0 ? `<div class="insight-card">
+      <strong>🏆 Melhor Canal:</strong> ${canalPerf[0].c} com ${Math.round(canalPerf[0].rate)}% de conversão (${canalPerf[0].sal}/${canalPerf[0].total} leads agendados). ${canalPerf.length > 1 ? `Pior canal: ${canalPerf[canalPerf.length-1].c} com ${Math.round(canalPerf[canalPerf.length-1].rate)}%.` : ''}
+    </div>` : '<div class="insight-card">Adicione leads com canais para ver análise de performance.</div>'}
+    ${noshow > 0 ? `<div class="insight-card" style="border-color:var(--accent-rose);">
+      <strong>👻 No-Show: ${noshow} casos</strong><br>Implemente confirmação automática 24h antes da reunião. Considere criar uma sequência de confirmação (WhatsApp + E-mail) nos agendamentos.
+    </div>` : ''}
+  `;
+
+  // Script insights
+  const scriptEl = document.getElementById('insightScript');
+  if (!scriptPerf.length) {
+    scriptEl.innerHTML = '<div class="insight-card">Nenhum script registrado ainda. Adicione scripts aos seus leads para receber sugestões de melhoria.</div>';
+  } else {
+    const best = scriptPerf[0];
+    const worst = scriptPerf[scriptPerf.length-1];
+    scriptEl.innerHTML = `
+      <div class="insight-card" style="border-color:var(--accent-emerald);">
+        <strong>✅ Script de maior conversão: "${best.n}"</strong><br>
+        Taxa de agendamento: ${Math.round(best.rate)}% (${best.sal}/${best.total}).<br>
+        💡 Recomendação: Use este script como base padrão e treine o time com ele.
+      </div>
+      ${worst !== best ? `<div class="insight-card" style="border-color:var(--accent-rose);">
+        <strong>⚠️ Script de menor conversão: "${worst.n}"</strong><br>
+        Taxa de agendamento: ${Math.round(worst.rate)}% (${worst.sal}/${worst.total}).<br>
+        💡 Recomendação: Revise as perguntas de abertura e qualificação deste script. Tente adicionar uma "pergunta âncora de dor" mais específica.
+      </div>` : ''}
+      <div class="insight-card">
+        <strong>🧪 Sugestões gerais de script:</strong><br>
+        • Abra com uma pergunta de <em>situação</em> antes de apresentar o produto.<br>
+        • Use "Você já tentou resolver isso antes?" para criar contraste.<br>
+        • Finalize sempre com uma proposta de próximo passo clara e com data.
+      </div>
+    `;
+  }
+
+  // Progress metrics
+  const prog = document.getElementById('insightProgress');
+  const followPend = leads.filter(l=>l.follow && l.status !== 'Agendado - SLA' && l.status !== 'Perdido').length;
+  prog.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+      ${[
+        { label: 'Meta Conversão', val: conv+'%', target: '25%', ok: conv>=25 },
+        { label: 'No-Show Rate', val: total ? Math.round(noshow/total*100)+'%' : '0%', target: '< 15%', ok: total ? noshow/total < 0.15 : true },
+        { label: 'Follow-ups Pend.', val: followPend, target: '< 5', ok: followPend < 5 },
+        { label: 'Base de Leads', val: total, target: '30+ / mês', ok: total >= 30 }
+      ].map(m => `<div style="background:var(--bg-card2);border-radius:8px;padding:12px;border:1px solid var(--border);">
+        <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px;">${m.label}</div>
+        <div class="mono" style="font-size:20px;color:${m.ok?'var(--accent-emerald)':'var(--accent-amber)'};">${m.val}</div>
+        <div style="font-size:10px;color:var(--text-muted);">Meta: ${m.target} ${m.ok?'✅':'⚠️'}</div>
+      </div>`).join('')}
+    </div>
+    <div class="insight-card">
+      <strong>📈 Dicas para Progressão:</strong><br>
+      • Documente os scripts que convertem e proponha treiná-los com o time.<br>
+      • Monitore o canal de maior ROI e peça mais budget de marketing para ele.<br>
+      • Construa um relatório semanal com: leads recebidos, agendados, no-show e pipeline gerado.
+    </div>
+  `;
+
+  // Alerts
+  const alerts = document.getElementById('insightAlerts');
+  const dueReturn = leads.filter(l => l.status==='Retornar Contato' && l.retornoDate && new Date(l.retornoDate) <= new Date());
+  alerts.innerHTML = `
+    ${dueReturn.length ? `<div class="insight-card" style="border-color:var(--accent-rose);">
+      <strong>🚨 ${dueReturn.length} retorno(s) atrasado(s)!</strong><br>
+      ${dueReturn.slice(0,3).map(l=>`• ${l.nome} — previsto ${fmtDate(l.retornoDate)}`).join('<br>')}
+    </div>` : '<div class="insight-card" style="border-color:var(--accent-emerald);"><strong>✅ Nenhum retorno atrasado</strong><br>Todos os follow-ups estão em dia.</div>'}
+    ${followPend > 0 ? `<div class="insight-card" style="border-color:var(--accent-violet);">
+      <strong>⭐ ${followPend} lead(s) com follow-up agendado</strong><br>
+      ${leads.filter(l=>l.follow && l.status !== 'Agendado - SLA' && l.status !== 'Perdido').slice(0,3).map(l=>`• <strong>${l.nome}</strong> — ${fmtDate(l.followDate)} via ${(l.followCanal||[]).join(', ')||'—'}`).join('<br>')}
+    </div>` : ''}
+    ${noshow > 2 ? `<div class="insight-card" style="border-color:var(--accent-rose);">
+      <strong>👻 Alta taxa de No-Show (${noshow})</strong><br>Implemente confirmação de reunião via WhatsApp 1h antes.
+    </div>` : ''}
+  `;
+
+  // SLA Analysis
+  const slaEl = document.getElementById('insightSLA');
+  const totalSLA = slaLoss.length;
+  slaEl.innerHTML = totalSLA === 0
+    ? '<div class="insight-card">Nenhuma perda por SLA registrada ainda. Bom trabalho!</div>'
+    : `<div class="gap-grid cols-3">
+        ${Object.entries(slaReasons).map(([r,c]) => `
+          <div style="background:var(--bg-card2);border-radius:8px;padding:14px;border:1px solid var(--border);">
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">${r}</div>
+            <div class="mono" style="font-size:24px;color:var(--accent-rose);">${c}</div>
+            <div style="font-size:10px;color:var(--text-muted);">${Math.round(c/total*100)}% do total</div>
+          </div>`).join('')}
+      </div>
+      <div class="insight-card" style="margin-top:12px;">
+        <strong>💡 Análise de SLA:</strong><br>
+        Você perdeu ${totalSLA} lead(s) por critérios fora de SLA. Revise se o ICP (Perfil de Cliente Ideal) está bem definido nos formulários de captura e landing pages para reduzir leads desqualificados desde a origem.
+      </div>`;
+}
+
+// ===================== TAREFAS =====================
+function saveTarefa() {
+  const nome = document.getElementById('t-nome').value.trim();
+  const data = document.getElementById('t-data').value;
+  if (!nome || !data) { alert('Preencha o nome e a data da tarefa.'); return; }
+  tarefas.unshift({
+    id: uid(),
+    nome,
+    data,
+    prioridade: document.getElementById('t-prioridade').value,
+    status: document.getElementById('t-status').value,
+    categoria: document.getElementById('t-categoria').value,
+    desc: document.getElementById('t-desc').value.trim(),
+    link: document.getElementById('t-link').value.trim(),
+    createdAt: Date.now()
+  });
+  save();
+  closeModal('addTarefa');
+  ['t-nome','t-data','t-desc','t-link'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('t-prioridade').value = 'Média';
+  document.getElementById('t-status').value = 'Pendente';
+  document.getElementById('t-categoria').value = '';
+  renderTarefas();
+}
+
+function editTarefa(id) {
+  const t = tarefas.find(x=>x.id===id); if (!t) return;
+  document.getElementById('et-id').value = t.id;
+  document.getElementById('et-nome').value = t.nome;
+  document.getElementById('et-data').value = t.data;
+  document.getElementById('et-prioridade').value = t.prioridade;
+  document.getElementById('et-status').value = t.status;
+  document.getElementById('et-categoria').value = t.categoria || '';
+  document.getElementById('et-desc').value = t.desc || '';
+  document.getElementById('et-link').value = t.link || '';
+  openModal('editTarefa');
+}
+
+function updateTarefa() {
+  const id = document.getElementById('et-id').value;
+  const idx = tarefas.findIndex(x=>x.id===id); if (idx===-1) return;
+  tarefas[idx] = { ...tarefas[idx],
+    nome: document.getElementById('et-nome').value,
+    data: document.getElementById('et-data').value,
+    prioridade: document.getElementById('et-prioridade').value,
+    status: document.getElementById('et-status').value,
+    categoria: document.getElementById('et-categoria').value,
+    desc: document.getElementById('et-desc').value,
+    link: document.getElementById('et-link').value
+  };
+  save(); closeModal('editTarefa'); renderTarefas();
+}
+
+function deleteTarefa(id) {
+  showConfirm('Excluir esta tarefa?', () => { tarefas = tarefas.filter(x=>x.id!==id); save(); renderTarefas(); });
+}
+
+function quickStatusTarefa(id, status) {
+  const t = tarefas.find(x=>x.id===id); if (!t) return;
+  t.status = status; save(); renderTarefas();
+}
+
+function renderTarefas() {
+  const fP = document.getElementById('filterTarefaPrioridade')?.value || '';
+  const fS = document.getElementById('filterTarefaStatus')?.value || '';
+  let filtered = tarefas.filter(t => {
+    if (fP && t.prioridade !== fP) return false;
+    if (fS && t.status !== fS) return false;
+    return true;
+  });
+  const now = new Date();
+  // KPIs
+  document.getElementById('tk-total').textContent = tarefas.length;
+  document.getElementById('tk-pendente').textContent = tarefas.filter(t=>t.status==='Pendente').length;
+  document.getElementById('tk-andamento').textContent = tarefas.filter(t=>t.status==='Em Andamento').length;
+  document.getElementById('tk-concluida').textContent = tarefas.filter(t=>t.status==='Concluída').length;
+
+  // Urgent (Alta + vence hoje ou atrasada)
+  const urgent = tarefas.filter(t => t.prioridade==='Alta' && t.status!=='Concluída' && t.data && new Date(t.data) <= new Date(now.getTime()+86400000));
+  const urgEl = document.getElementById('tarefas-urgentes');
+  if (urgent.length) {
+    urgEl.innerHTML = `<div class="card" style="border-color:var(--accent-rose);background:rgba(244,63,94,.05);margin-bottom:0;">
+      <div class="card-title" style="color:var(--accent-rose);">🚨 Tarefas Urgentes (Alta Prioridade)</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">${urgent.map(t=>`
+        <div style="background:var(--bg-card2);border:1px solid rgba(244,63,94,.3);border-radius:8px;padding:10px 14px;min-width:200px;">
+          <div style="font-size:12px;font-weight:700;">${t.nome}</div>
+          <div style="font-size:10px;color:var(--accent-rose);margin-top:3px;">📅 ${fmtDate(t.data)}</div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  } else urgEl.innerHTML = '';
+
+  // Task grid
+  const grid = document.getElementById('tarefasGrid');
+  if (!filtered.length) { grid.innerHTML = '<div class="empty-state"><p>Nenhuma tarefa encontrada</p></div>'; return; }
+
+  const prioColor = { 'Alta':'var(--accent-rose)', 'Média':'var(--accent-amber)', 'Baixa':'var(--accent-emerald)' };
+  const statusColors = { 'Pendente':'badge-amber', 'Em Andamento':'badge-blue', 'Concluída':'badge-emerald' };
+  const sorted = [...filtered].sort((a,b) => {
+    const pOrder = {'Alta':0,'Média':1,'Baixa':2};
+    if (pOrder[a.prioridade] !== pOrder[b.prioridade]) return pOrder[a.prioridade]-pOrder[b.prioridade];
+    return new Date(a.data)-new Date(b.data);
+  });
+
+  grid.innerHTML = `<div class="gap-grid cols-3">${sorted.map(t => {
+    const isOverdue = t.status !== 'Concluída' && t.data && new Date(t.data) < now;
+    return `<div class="card fade-in" style="border-left:3px solid ${prioColor[t.prioridade]||'var(--border)'};">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px;gap:8px;">
+        <div style="flex:1;">
+          <div style="font-size:13px;font-weight:700;line-height:1.4;">${t.nome}</div>
+          ${t.categoria ? `<span style="font-size:10px;color:var(--text-muted);">${t.categoria}</span>` : ''}
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button class="btn btn-ghost btn-sm" onclick="editTarefa('${t.id}')">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteTarefa('${t.id}')">🗑</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+        <span class="badge ${statusColors[t.status]||'badge-gray'}">${t.status}</span>
+        <span style="font-size:10px;color:${isOverdue?'var(--accent-rose)':'var(--text-muted)'};">
+          ${isOverdue?'⚠️ Atrasada: ':'📅 '}${fmtDate(t.data)}
+        </span>
+      </div>
+      ${t.desc ? `<div style="font-size:12px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px;max-height:80px;overflow:hidden;">${t.desc.slice(0,200)}${t.desc.length>200?'…':''}</div>` : ''}
+      ${t.link ? `<div style="font-size:11px;margin-bottom:10px;"><a href="${t.link}" target="_blank" style="color:var(--accent-cyan);">🔗 Ver referência</a></div>` : ''}
+      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        ${t.status !== 'Pendente' ? `<button class="btn btn-ghost btn-sm" style="font-size:10px;" onclick="quickStatusTarefa('${t.id}','Pendente')">↩ Pendente</button>` : ''}
+        ${t.status !== 'Em Andamento' ? `<button class="btn btn-ghost btn-sm" style="font-size:10px;" onclick="quickStatusTarefa('${t.id}','Em Andamento')">▶ Andamento</button>` : ''}
+        ${t.status !== 'Concluída' ? `<button class="btn btn-success btn-sm" style="font-size:10px;" onclick="quickStatusTarefa('${t.id}','Concluída')">✅ Concluir</button>` : ''}
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+// ===================== MELHORIAS SDR =====================
+function renderMelhorias() {
+  const total = leads.length;
+  const sal = leads.filter(l=>l.status==='Agendado - SLA').length;
+  const qual = leads.filter(l=>l.status==='Qualificado').length;
+  const contrato = leads.filter(l=>l.status==='Gerou Contrato').length;
+  const perdido = leads.filter(l=>l.status==='Perdido').length;
+  const noshow = leads.filter(l=>l.status==='No Show').length;
+  const conv = total ? Math.round(sal/total*100) : 0;
+
+  // Score SDR (0-100)
+  let score = 0;
+  if (conv >= 30) score += 30; else if (conv >= 20) score += 22; else if (conv >= 10) score += 14; else score += 5;
+  const noshowRate = sal ? noshow/sal : 0;
+  if (noshowRate < 0.1) score += 20; else if (noshowRate < 0.2) score += 12; else score += 4;
+  const followRate = leads.length ? leads.filter(l=>l.follow).length/leads.length : 0;
+  if (followRate > 0.5) score += 15; else if (followRate > 0.2) score += 8; else score += 2;
+  const cadAvg = leads.length ? leads.reduce((a,l)=>(a+(l.cadencia||[]).length),0)/leads.length : 0;
+  if (cadAvg >= 2) score += 15; else if (cadAvg >= 1) score += 8;
+  const scriptDiversity = new Set(leads.map(l=>l.script).filter(Boolean)).size;
+  if (scriptDiversity >= 3) score += 10; else if (scriptDiversity >= 1) score += 5;
+  const noshowReagend = leads.filter(l=>l.status==='No Show' && l.noshowDate).length;
+  if (noshow > 0 && noshowReagend/noshow > 0.7) score += 10; else if (noshow > 0 && noshowReagend/noshow > 0.4) score += 5;
+
+  const level = score >= 80 ? '🏆 SDR Elite' : score >= 60 ? '⭐ SDR Avançado' : score >= 40 ? '📈 SDR em Desenvolvimento' : '🌱 SDR Iniciante';
+  document.getElementById('sdr-score').textContent = score;
+  document.getElementById('sdr-level').textContent = level;
+
+  // Script metrics
+  const scriptNames = [...new Set(leads.map(l=>l.script).filter(Boolean))];
+  const scriptPerf = scriptNames.map(n => {
+    const ls = leads.filter(l=>l.script===n);
+    const s = ls.filter(l=>l.status==='Agendado - SLA').length;
+    return { n, total: ls.length, sal: s, rate: ls.length ? Math.round(s/ls.length*100) : 0 };
+  }).sort((a,b)=>b.rate-a.rate);
+
+  document.getElementById('melhoria-script-rate').textContent = scriptPerf.length >= 2
+    ? `${scriptPerf[0].rate}% vs ${scriptPerf[scriptPerf.length-1].rate}%`
+    : scriptPerf.length === 1 ? `${scriptPerf[0].rate}%` : '—';
+  document.getElementById('melhoria-cad').textContent = cadAvg.toFixed(1);
+  document.getElementById('melhoria-recovery').textContent = noshow > 0 ? Math.round(noshowReagend/noshow*100)+'%' : '—';
+
+  // Script analysis
+  const saEl = document.getElementById('melhoria-scripts-analise');
+  if (!scriptPerf.length) {
+    saEl.innerHTML = '<div class="insight-card">Nenhum script registrado ainda. Cadastre scripts na aba A/B Scripts e vincule-os aos seus leads para receber análises detalhadas.</div>';
+  } else {
+    saEl.innerHTML = scriptPerf.map(s => {
+      const perf = s.rate >= 30 ? '🟢 Alta performance' : s.rate >= 15 ? '🟡 Performance ok' : '🔴 Precisa melhorar';
+      const tip = s.rate < 15 && s.total >= 3
+        ? `Dica: Com ${s.total} usos e apenas ${s.rate}% de conversão, considere revisar as perguntas de abertura e qualificação deste script. Teste adicionar uma pergunta âncora de dor mais específica.`
+        : s.rate >= 30 ? `Excelente! Este script está funcionando muito bem. Documente-o e use como padrão de treino para o time.`
+        : `Continue testando. Com mais leads será possível identificar o padrão de sucesso.`;
+      return `<div class="insight-card" style="border-color:${s.rate>=30?'var(--accent-emerald)':s.rate>=15?'var(--accent-amber)':'var(--accent-rose)'};">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong>${s.n}</strong>
+          <span class="badge ${s.rate>=30?'badge-emerald':s.rate>=15?'badge-amber':'badge-rose'}">${perf}</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">${s.total} leads · ${s.sal} agendados · ${s.rate}% conversão</div>
+        <div>${tip}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Dicas de progressão
+  const dicas = [
+    { ok: conv >= 20, icon:'📞', titulo:'Taxa de Conversão', dica: conv >= 20 ? `Sua taxa de ${conv}% está boa. Para chegar a 30%+, foque em qualificar melhor o ICP na chegada do lead.` : `Sua taxa atual é ${conv}%. O benchmark para SDRs inbound é 20-35%. Revise seu script de abertura e adicione uma pergunta de "dor" logo nos primeiros 30 segundos.` },
+    { ok: cadAvg >= 2, icon:'🔄', titulo:'Multi-canal de Abordagem', dica: cadAvg >= 2 ? `Você está usando ${cadAvg.toFixed(1)} canais por lead. Continue diversificando.` : `Você usa apenas ${cadAvg.toFixed(1)} canal por lead. Leads que recebem contato por WhatsApp + Ligação + Email convertem até 3x mais. Crie uma cadência de 5 toques em 10 dias.` },
+    { ok: noshowRate < 0.15, icon:'👻', titulo:'Controle de No-Shows', dica: noshowRate < 0.15 ? `Taxa de no-show controlada. Excelente!` : `${Math.round(noshowRate*100)}% dos seus agendados viram no-show. Envie confirmação via WhatsApp 24h antes e ligue 1h antes da reunião.` },
+    { ok: scriptDiversity >= 2, icon:'🧪', titulo:'Diversidade de Scripts', dica: scriptDiversity >= 2 ? `Você está testando ${scriptDiversity} scripts. Dados de A/B testam quais convertem mais — mantenha o ritmo.` : `Você usa apenas 1 script. Crie pelo menos 2 variações para testar hipóteses. Ex: Uma com foco em "dor" e outra com foco em "ganho".` },
+    { ok: followRate > 0.3, icon:'⭐', titulo:'Follow-up Sistemático', dica: followRate > 0.3 ? `Bom índice de follow-ups marcados. Leads com follow-up têm muito mais chance de fechar.` : `Apenas ${Math.round(followRate*100)}% dos seus leads têm follow-up marcado. Marque sempre um próximo passo — 60% das vendas acontecem no follow-up, não na primeira conversa.` },
+    { ok: total >= 30, icon:'📊', titulo:'Volume de Leads', dica: total >= 30 ? `Boa base de leads para análise estatística.` : `Com apenas ${total} leads, é difícil ter significância estatística. Tente documentar pelo menos 30 leads para os dados ficarem confiáveis.` }
+  ];
+
+  document.getElementById('melhoria-dicas').innerHTML = dicas.map(d => `
+    <div class="insight-card" style="border-color:${d.ok?'var(--accent-emerald)':'var(--accent-blue)'};">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <span>${d.icon}</span>
+        <strong>${d.titulo}</strong>
+        <span style="margin-left:auto;">${d.ok?'✅':'⚠️'}</span>
+      </div>
+      <div>${d.dica}</div>
+    </div>`).join('');
+
+  // Sugestões para indicadores
+  const sugestoes = [
+    `<div class="insight-card"><strong>🎯 Qualifique antes de agendar:</strong> Antes de propor reunião, faça sempre 3 perguntas de qualificação: Orçamento, Decisor e Urgência (framework BAD). Isso reduz no-show e aumenta taxa de fechamento.</div>`,
+    `<div class="insight-card"><strong>⏱ Velocidade de resposta:</strong> Leads respondidos em menos de 5 minutos convertem 21x mais do que respondidos em 30 min. Configure alertas no celular para novas entradas.</div>`,
+    `<div class="insight-card"><strong>📱 Template de WhatsApp de abertura:</strong> "Oi [Nome], vi que você se interessou por [produto/serviço]. Posso te explicar como funciona em 3 minutos?" — Curto, direto, pergunta fechada.</div>`,
+    `<div class="insight-card"><strong>🔁 Cadência 7-5-3:</strong> Tente contato nos dias 1, 3, 5, 7, 10, 14 e 21. Use canais diferentes em cada tentativa. Nunca desista antes de 7 toques.</div>`,
+    `<div class="insight-card"><strong>📝 Documentação = Progressão:</strong> Cada script que você documenta com resultado vira ativo de carreira. No final do mês, envie um relatório com: leads recebidos, agendados, taxa de conversão e pipeline estimado.</div>`,
+    total > 0 && noshow > 0 ? `<div class="insight-card"><strong>👻 Reative seus no-shows:</strong> Você tem ${noshow} no-show(s). Envie uma mensagem humanizada: "Oi [Nome], tudo bem? Eu entendo que surgiu algum imprevisto — quero entender se ainda faz sentido conversarmos." Até 40% dos no-shows podem ser reagendados.</div>` : null
+  ].filter(Boolean);
+
+  document.getElementById('melhoria-sugestoes').innerHTML = sugestoes.join('');
+
+  // Pontos de atenção
+  const atencoes = [];
+  if (conv < 10 && total > 5) atencoes.push(`<div class="insight-card" style="border-color:var(--accent-rose);"><strong>🚨 Taxa de conversão crítica (${conv}%):</strong> Reavalie se o ICP está bem definido. Considere fazer um roleplay de abordagem com seu gestor.</div>`);
+  if (noshow > 3) atencoes.push(`<div class="insight-card" style="border-color:var(--accent-rose);"><strong>🚨 Alto no-show (${noshow}):</strong> Implemente confirmação ativa antes de cada reunião. Crie um SOP de confirmação: WhatsApp D-1, ligação H-1.</div>`);
+  if (cadAvg < 1 && total > 5) atencoes.push(`<div class="insight-card" style="border-color:var(--accent-amber);"><strong>⚠️ Cadência fraca:</strong> Você está abordando leads com menos de 1 canal em média. Diversifique imediatamente.</div>`);
+  const slaLoss = leads.filter(l=>l.perda?.startsWith('Fora de SLA'));
+  if (slaLoss.length > 3) atencoes.push(`<div class="insight-card" style="border-color:var(--accent-amber);"><strong>⚠️ ${slaLoss.length} perdas por SLA:</strong> Muitos leads fora de perfil chegando. Revise os critérios de captação com o time de marketing.</div>`);
+  if (!atencoes.length) atencoes.push('<div class="insight-card" style="border-color:var(--accent-emerald);"><strong>✅ Sem alertas críticos!</strong> Continue mantendo a consistência e os números vão melhorar progressivamente.</div>');
+  document.getElementById('melhoria-atencao').innerHTML = atencoes.join('');
+
+  // Plano 30 dias
+  document.getElementById('melhoria-plano').innerHTML = `
+    <div class="gap-grid cols-3">
+      <div style="background:var(--bg-card2);border-radius:10px;padding:16px;border:1px solid var(--border);">
+        <div style="font-size:12px;font-weight:700;color:var(--accent-blue);margin-bottom:10px;">📅 Semana 1-2 — Base</div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.8;">
+          ${scripts.length < 2 ? '• Cadastrar pelo menos 2 scripts diferentes<br>' : ''}
+          • Definir cadência padrão (mín. 3 canais)<br>
+          • Marcar follow-up em 100% dos leads<br>
+          • Responder leads em até 5 minutos<br>
+          • Documentar motivo de perda em todos os perdidos
+        </div>
+      </div>
+      <div style="background:var(--bg-card2);border-radius:10px;padding:16px;border:1px solid var(--border);">
+        <div style="font-size:12px;font-weight:700;color:var(--accent-amber);margin-bottom:10px;">📅 Semana 3 — Teste</div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.8;">
+          • Analisar qual script converteu mais<br>
+          • Reativar todos os no-shows da semana anterior<br>
+          • Identificar canal de origem com melhor ROI<br>
+          • Criar template de abertura para WhatsApp<br>
+          • Revisar perguntas do script de menor conversão
+        </div>
+      </div>
+      <div style="background:var(--bg-card2);border-radius:10px;padding:16px;border:1px solid var(--border);">
+        <div style="font-size:12px;font-weight:700;color:var(--accent-emerald);margin-bottom:10px;">📅 Semana 4 — Otimizar</div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.8;">
+          • Consolidar o script campeão<br>
+          • Criar relatório mensal de performance<br>
+          • Apresentar insights de canal ao time de MKT<br>
+          • Definir metas para o próximo mês<br>
+          • Compartilhar aprendizados com o time
+        </div>
+      </div>
+    </div>`;
+}
+
+// ===================== INIT =====================
+document.addEventListener('DOMContentLoaded', () => {
+  const now = new Date();
+  document.getElementById('f-chegada').value = now.toISOString().slice(0,16);
+  document.getElementById('t-data').value = now.toISOString().slice(0,16);
+
+  renderDashboard();
+  renderLeadsTable();
+  populateScriptSelect();
+  scheduleNotifs();
+  updateNotifBadge();
+
+  setInterval(() => { updateNotifBadge(); }, 60000);
+});
+</script>
+</body>
+</html>
